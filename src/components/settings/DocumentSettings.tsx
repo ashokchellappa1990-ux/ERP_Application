@@ -61,7 +61,7 @@ export function DocumentSettings() {
     }).catch(() => {});
   }, []);
 
-  const setField = (screenKey: string, key: string, patch: { enabled?: boolean; mandatory?: boolean }) =>
+  const setField = (screenKey: string, key: string, patch: { enabled?: boolean; mandatory?: boolean; editable?: boolean }) =>
     setCfg((c) => ({ ...c, [screenKey]: { ...c[screenKey], [key]: { ...{ enabled: true, mandatory: false }, ...c[screenKey][key], ...patch } } }));
   const setGrnDraft = (key: string, patch: Partial<GrnFieldSetting>) =>
     setGrn((g) => ({ ...g, [key]: { ...{ enabled: true, mandatory: false }, ...g[key], ...patch } }));
@@ -235,16 +235,17 @@ export function DocumentSettings() {
             return (
               <div key={g} className="p-4">
                 <p className="mb-2 text-2xs font-semibold uppercase tracking-wider text-subtle">{g}</p>
-                <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-6 gap-y-1 text-sm">
+                <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-6 gap-y-1 text-sm">
                   <span className="text-2xs font-semibold uppercase text-subtle"></span>
                   <span className="text-center text-2xs font-semibold uppercase text-subtle">Enabled</span>
                   <span className="w-20 text-center text-2xs font-semibold uppercase text-subtle">Mandatory</span>
+                  <span className="w-20 text-center text-2xs font-semibold uppercase text-subtle">Editable</span>
                   {items.map((f) => {
                     if (f.locked) {
                       return (
                         <div key={f.key} className="contents">
                           <span className="py-1.5 font-medium text-foreground">{f.label}<span className="ml-1.5 rounded-full bg-warning-subtle px-1.5 py-0.5 text-[10px] font-semibold text-warning">Required</span></span>
-                          <div className="col-span-2 py-1.5 text-center text-2xs text-subtle">Always enabled &amp; mandatory</div>
+                          <div className="col-span-3 py-1.5 text-center text-2xs text-subtle">Always enabled &amp; mandatory</div>
                         </div>
                       );
                     }
@@ -255,10 +256,14 @@ export function DocumentSettings() {
                         <span className={cn("py-1.5 font-medium", gstOff ? "text-subtle line-through" : "text-foreground")}>{f.label}{f.gst && <span className="ml-1.5 rounded-full bg-info-subtle px-1.5 py-0.5 text-[10px] font-semibold text-info">GST</span>}</span>
                         <div className="flex justify-center py-1.5"><Switch checked={setting.enabled && !gstOff} disabled={gstOff} onChange={(v) => setField(screen.key, f.key, { enabled: v })} aria-label={`${f.label} enabled`} /></div>
                         <div className="flex w-20 justify-center py-1.5">{f.mandatoryable ? <Switch checked={setting.mandatory && setting.enabled} disabled={!setting.enabled} onChange={(v) => setField(screen.key, f.key, { mandatory: v })} aria-label={`${f.label} mandatory`} /> : <span className="text-2xs text-subtle">—</span>}</div>
+                        <div className="flex w-20 justify-center py-1.5">{f.editableToggle ? <Switch checked={setting.editable ?? true} disabled={!setting.enabled} onChange={(v) => setField(screen.key, f.key, { editable: v })} aria-label={`${f.label} editable`} /> : <span className="text-2xs text-subtle">—</span>}</div>
                       </div>
                     );
                   })}
                 </div>
+                {items.some((f) => f.editableToggle) && (
+                  <p className="mt-1 text-2xs text-subtle">Editable off locks a field once it already has a value from its source (e.g. a weighment) — it's always typable while genuinely empty, so there's always a way to fill it in.</p>
+                )}
               </div>
             );
           })}

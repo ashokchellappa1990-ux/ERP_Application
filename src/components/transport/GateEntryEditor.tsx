@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { GATE_ENTRY_DISPATCH_TYPES, VEHICLE_TYPE_OPTS, VEHICLE_OWNER_TYPE_OPTS, VEHICLE_BODY_TYPE_OPTS, VEHICLE_FUEL_TYPE_OPTS, vehicleInput, type VehicleInput } from "@/lib/contracts/transport";
 import { fieldOn, fieldMust, applyDocFieldsConfig } from "@/lib/settings/docFieldsConfig";
+import { useScope } from "@/components/scope/ScopeProvider";
 
 const SCREEN = "vehicle_gate_entry";
 const req = (key: string) => (fieldMust(SCREEN, key) ? " *" : "");
@@ -31,6 +32,11 @@ const nowLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.g
 export function GateEntryEditor() {
   const router = useRouter();
   const toast = useToast();
+  // ScopeProvider wraps every (app) page and already fetches this on mount —
+  // reusing it here (instead of this page firing its own extra /api/system/scope
+  // call) saves one of the several round trips this already-heavy page makes
+  // just to open.
+  const scope = useScope();
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<number | null>(null);
   // Shown the instant "Continue to Weighment Now" is clicked, through the
@@ -58,7 +64,11 @@ export function GateEntryEditor() {
   const [gateEntryNo, setGateEntryNo] = useState("");
   const [entryDateTime, setEntryDateTime] = useState(nowLocal());
   const [securityOfficer, setSecurityOfficer] = useState("");
-  const [location, setLocation] = useState("");
+  // Location — same source as the app's top bar (active business/branch scope).
+  const location = !scope.ready ? ""
+    : scope.branchIds === null ? "All branches"
+    : scope.branchIds.length === 1 ? (scope.branches.find((b) => b.id === scope.branchIds![0])?.name ?? "")
+    : `${scope.branchIds.length} branches`;
 
   // Section 2 – Dispatch Information + Reference Document (merged into one card)
   const [dispatchType, setDispatchType] = useState("");
@@ -140,58 +150,45 @@ export function GateEntryEditor() {
   const [supplierHits, setSupplierHits] = useState<SupplierHit[] | null>(null);
   const [supplierGstin, setSupplierGstin] = useState("");
 
-  const loadMasters = () => {
-    return Promise.all([
-      fetch("/api/transport/masters/vehicle?status=Active", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-      fetch("/api/transport/masters/transport-company?status=Active", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-    ]).then(([v, c]) => {
-      if (v.ok) setVehicles(v.rows.map((x: { id: number; vehicleNo: string; vehicleType: string | null; transportCompanyId: number | null; ownerType: string | null }) => ({ id: x.id, label: x.vehicleNo, vehicleType: x.vehicleType, transportCompanyId: x.transportCompanyId, ownerType: x.ownerType })));
-      if (c.ok) setCompanies(c.rows.map((x: { id: number; name: string }) => ({ id: x.id, label: x.name })));
-    });
-  };
-
+  // Everything this page needs on mount (vehicle/company/loading-bay master
+  // data, the next gate-entry number preview, Dispatch Configuration's
+  // preload defaults, and this screen's Document Field Settings) in ONE round
+  // trip — was 6 separate fetches, each paying its own first-compile cost in
+  // dev mode (confirmed: 6 concurrent first-time routes still took ~6s
+  // combined, since Next's dev compiler serializes them) and, warm, 6
+  // separate network round trips to the database on every single open of
+  // this page. See /api/transport/gate-entry/new-context.
   useEffect(() => {
     const et = new URLSearchParams(window.location.search).get("entryType");
     if (et === "RawMaterial") setEntryType("RawMaterial");
-    const nextNumber = fetch("/api/transport/gate-entry/next-number", { cache: "no-store" }).then((r) => r.json()).then((j) => { if (j.ok) setGateEntryNo(j.nextNo); }).catch(() => {});
-    // Preload Dispatch Type / Reference Type from Dispatch Configuration so
-    // most users never have to pick them; lock flags make the preload
-    // non-changeable rather than just a starting value.
-    const dispatchConfig = fetch("/api/settings/dispatch-config", { cache: "no-store" }).then((r) => r.json()).then((j) => {
+    fetch("/api/transport/gate-entry/new-context", { cache: "no-store" }).then((r) => r.json()).then((j) => {
       if (!j.ok) return;
-      const dt = j.config?.fields?.defaultDispatchType;
-      const rt = j.config?.fields?.defaultReferenceType;
+      setVehicles(j.vehicles);
+      setCompanies(j.companies);
+      setLoadingBays(j.loadingBays);
+      setGateEntryNo(j.nextNo);
+      // Fetch this screen's own Document Field Settings directly rather than
+      // relying solely on the app-wide DocumentFieldsConfigLoader (mounted in
+      // the layout) having already resolved by the time this page mounts — that
+      // loader's fetch races this page's own fetches, and if this page finished
+      // first, save()'s fieldOn/fieldMust checks would silently see un-hydrated
+      // defaults (mandatory:false) even when the admin configured it otherwise.
+      applyDocFieldsConfig(j.docFieldScreens);
+      // Preload Dispatch Type / Reference Type from Dispatch Configuration so
+      // most users never have to pick them; lock flags make the preload
+      // non-changeable rather than just a starting value.
+      const cfg = j.dispatchConfig;
+      const dt = cfg?.fields?.defaultDispatchType;
+      const rt = cfg?.fields?.defaultReferenceType;
       if (dt) setDispatchType(dt);
       if (rt) setReferenceType(rt);
-      setLockDispatchType(!!j.config?.flags?.lockDefaultDispatchType);
-      setLockReferenceType(!!j.config?.flags?.lockDefaultReferenceType);
-      const icm = j.config?.fields?.itemCaptureMode;
+      setLockDispatchType(!!cfg?.flags?.lockDefaultDispatchType);
+      setLockReferenceType(!!cfg?.flags?.lockDefaultReferenceType);
+      const icm = cfg?.fields?.itemCaptureMode;
       if (icm === "None" || icm === "Single" || icm === "Multiple") setItemCaptureMode(icm);
-      setCaptureQtyAtGate(!!j.config?.flags?.captureQtyAtGate);
-      setAutoLoadCustomerFromVehicleHistory(!!j.config?.flags?.autoLoadCustomerFromVehicleHistory);
-    }).catch(() => {});
-    const masters = loadMasters();
-    // Fetch this screen's own Document Field Settings directly rather than
-    // relying solely on the app-wide DocumentFieldsConfigLoader (mounted in
-    // the layout) having already resolved by the time this page mounts — that
-    // loader's fetch races this page's own fetches, and if this page finished
-    // first, save()'s fieldOn/fieldMust checks would silently see un-hydrated
-    // defaults (mandatory:false) even when the admin configured it otherwise.
-    const docFields = fetch("/api/settings/document-fields", { cache: "no-store" }).then((r) => r.json()).then((j) => { if (j.ok) applyDocFieldsConfig(j.config.screens); }).catch(() => {});
-    const bays = fetch("/api/transport/masters/loading-bay?status=Active", { cache: "no-store" }).then((r) => r.json()).then((lb) => { if (lb.ok) setLoadingBays(lb.rows.map((x: { id: number; name: string }) => ({ id: x.id, label: x.name }))); }).catch(() => {});
-    // Location — same source as the app's top bar (active business/branch scope).
-    const scope = fetch("/api/system/scope", { cache: "no-store" }).then((r) => r.json()).then((j) => {
-      if (!j.ok) return;
-      const branchIds: number[] | null = j.active?.branchIds ?? null;
-      if (branchIds === null) { setLocation("All branches"); return; }
-      if (branchIds.length === 1) {
-        const b = (j.branches ?? []).find((x: { id: number; name: string }) => x.id === branchIds[0]);
-        setLocation(b?.name ?? "");
-      } else {
-        setLocation(`${branchIds.length} branches`);
-      }
-    }).catch(() => {});
-    Promise.allSettled([nextNumber, dispatchConfig, masters, docFields, bays, scope]).finally(() => setPageLoading(false));
+      setCaptureQtyAtGate(!!cfg?.flags?.captureQtyAtGate);
+      setAutoLoadCustomerFromVehicleHistory(!!cfg?.flags?.autoLoadCustomerFromVehicleHistory);
+    }).catch(() => {}).finally(() => setPageLoading(false));
   }, []);
 
   const soTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -395,7 +392,7 @@ export function GateEntryEditor() {
     } catch { toast.error("Network error — could not save."); setSaving(false); }
   }
 
-  if (pageLoading) return <div className="py-16"><AppLoader label="Loading gate entry form…" /></div>;
+  if (pageLoading || !scope.ready) return <div className="py-16"><AppLoader label="Loading gate entry form…" /></div>;
 
   return (
     <div className="space-y-4">
@@ -570,7 +567,7 @@ export function GateEntryEditor() {
       <SectionCard icon={Boxes} title={`Item Details${fieldMust(SCREEN, "product") ? " *" : " (optional)"}`} allowOverflow>
         <p className="mb-3 text-2xs text-subtle">
           {itemCaptureMode === "Single" ? "The single product " : "What the vehicle is expected to carry — "}
-          {captureQtyAtGate ? "captured here, informational only at this stage — no stock/allocation impact." : "captured by name only — quantity is derived later from the Post-Loading Weighment's net weight on Load & Dispatch."}
+          {captureQtyAtGate ? "captured here, informational only at this stage — no stock/allocation impact." : "captured by name only — quantity is derived later from the Second Weighment's net weight on Load & Dispatch."}
         </p>
         {(itemCaptureMode !== "Single" || items.length === 0) && (
         <div className="relative mb-3 max-w-md">

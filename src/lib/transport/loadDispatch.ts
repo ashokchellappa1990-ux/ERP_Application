@@ -388,7 +388,7 @@ export async function completeLoadDispatch(scope: ActiveScope, user: Actor, id: 
   if (doc.vehicleGateEntryId) {
     if (cfg.flags.requireWeighment) {
       const pre = await prisma.preLoadingWeighment.findFirst({ where: { gateEntryId: doc.vehicleGateEntryId, tenantId: scope.tenantId } });
-      if (!pre) throw new Error("Pre-Loading Weighment must be completed for the linked Vehicle Gate Entry before completing this dispatch.");
+      if (!pre) throw new Error("First Weighment must be completed for the linked Vehicle Gate Entry before completing this dispatch.");
     }
   } else if (cfg.flags.enableVehicleGateEntry && cfg.flags.requireVehicleAssignmentBeforeDispatch) {
     throw new Error("A Vehicle Gate Entry is required before completing this dispatch (per Dispatch Configuration).");

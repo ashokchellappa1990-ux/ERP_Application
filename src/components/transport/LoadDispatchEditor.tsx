@@ -670,7 +670,7 @@ export function LoadDispatchEditor({ id }: { id: number }) {
               <Fld label="Net Weight (In Kgs)"><input readOnly value={weighment.net != null ? String(weighment.net) : "—"} className={cn(inp, "cursor-not-allowed bg-surface-2 font-semibold text-foreground")} /></Fld>
             </div>
             {weighment.gross == null && (
-              <p className="mt-2 text-2xs text-subtle">Post-Loading weight not captured yet — record it from Transport &amp; Vehicle Operations → Post Loading Weighment.</p>
+              <p className="mt-2 text-2xs text-subtle">Post-Loading weight not captured yet — record it from Transport &amp; Vehicle Operations → Second Weighment.</p>
             )}
           </SectionCard>
         )}

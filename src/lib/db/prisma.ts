@@ -24,10 +24,20 @@ const adapter = new PrismaMariaDb({
   // while still keeping total connections (5 × a handful of concurrent lambdas)
   // well under the RDS ceiling. Local dev is a single long-lived process (one
   // pool, never multiplied across lambdas), so it can afford to stay higher.
-  // idleTimeout releases unused connections quickly instead of holding them
-  // open across invocations.
+  // idleTimeout: how long an unused pooled connection stays open.
+  // Production (Amplify/Lambda SSR): kept short — a frozen Lambda container
+  // can't proactively close or refresh its own connections, and many
+  // concurrent containers each holding connections open would risk
+  // exhausting RDS's connection ceiling (same reasoning as connectionLimit
+  // above). Local dev is a single long-lived process, so a short idleTimeout
+  // there is pure cost with no corresponding benefit: every pause longer than
+  // the timeout between clicks forces the next request to pay a fresh
+  // TCP+TLS+MySQL-auth handshake (measured up to ~2.6s to this RDS instance)
+  // instead of reusing a warm connection — directly adding to perceived
+  // page/submit latency. 10 minutes keeps dev connections warm through normal
+  // UI pauses while still releasing them once a user has gone away.
   connectionLimit: process.env.NODE_ENV === "production" ? 5 : 10,
-  idleTimeout: 15,
+  idleTimeout: process.env.NODE_ENV === "production" ? 15 : 600,
   allowPublicKeyRetrieval: true,
 });
 

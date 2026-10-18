@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Truck, Search, Plus, X, PlayCircle, CheckCircle2, LogOut, ShieldCheck, Eye, Package, FileText, Scale } from "lucide-react";
+import { Truck, Search, Plus, X, PlayCircle, CheckCircle2, LogOut, ShieldCheck, Eye, Package, FileText, Scale, Weight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { AppLoader } from "@/components/ui/AppLoader";
@@ -37,6 +37,9 @@ interface Row {
   expectedMaterial: string | null; grossWeight: number | null;
   grnId: number | null; grnStatus: string | null; tareWeight: number | null;
   grnNetWeight: number | null; grnTotalValue: number | null; invoiceRecorded: boolean | null;
+  // Whether a Second Weighment is already recorded for this gate entry —
+  // drives the Inside Factory row's "Second Weighment" vs "Dispatch" action.
+  hasSecondWeighment: boolean;
   // Once a Purchase Invoice is posted against the GRN, these come from the PI itself.
   piInvoiceNo: string | null; piInvoiceDate: string | null; piPoNo: string | null; piDocRefNo: string | null;
   weightSlipRefNo: string | null;
@@ -382,8 +385,9 @@ export function VehicleGateEntryScreen() {
                         <Button size="sm" variant="secondary" className="whitespace-nowrap" onClick={() => router.push(`/warehouse/transfer/load-dispatch/${r.loadDispatchId}`)}><Eye className="h-3.5 w-3.5" /> View Details</Button>
                       ) : (
                         <>
-                          {r.status === "Waiting" && <Button size="sm" variant="primary" className="whitespace-nowrap" disabled={busy === r.id} onClick={() => router.push(`/transport/pre-weighment/new?gateEntryId=${r.id}`)}><Scale className="h-3.5 w-3.5" /> Update Weight</Button>}
-                          {r.status === "Inside Factory" && <Button size="sm" variant="accent" className="whitespace-nowrap !text-white" disabled={busy === r.id} onClick={() => startLoadDispatch(r)}><PlayCircle className="h-3.5 w-3.5" /> Dispatch</Button>}
+                          {r.status === "Waiting" && <Button size="sm" variant="primary" className="whitespace-nowrap" disabled={busy === r.id} onClick={() => router.push(`/transport/pre-weighment/new?gateEntryId=${r.id}`)}><Scale className="h-3.5 w-3.5" /> First Weighment</Button>}
+                          {r.status === "Inside Factory" && !r.hasSecondWeighment && <Button size="sm" variant="primary" className="whitespace-nowrap" disabled={busy === r.id} onClick={() => router.push(`/transport/post-weighment/new?gateEntryId=${r.id}&next=${encodeURIComponent("/transport/gate-entry")}`)}><Weight className="h-3.5 w-3.5" /> Second Weighment</Button>}
+                          {r.status === "Inside Factory" && r.hasSecondWeighment && <Button size="sm" variant="accent" className="whitespace-nowrap !text-white" disabled={busy === r.id} onClick={() => startLoadDispatch(r)}><PlayCircle className="h-3.5 w-3.5" /> Dispatch</Button>}
                           {r.status === "Loading" && <Button size="sm" variant="primary" className="whitespace-nowrap" disabled={busy === r.id} onClick={() => runAction(r, "complete")}><CheckCircle2 className="h-3.5 w-3.5" /> Complete</Button>}
                           {r.status === "Completed" && <Button size="sm" variant="danger" className="whitespace-nowrap" onClick={() => setExitRow(r)}><LogOut className="h-3.5 w-3.5" /> Exit</Button>}
                           {r.status === "Exited" && <Badge tone="success"><ShieldCheck className="h-3 w-3" /> Exited</Badge>}

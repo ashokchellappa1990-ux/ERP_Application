@@ -94,6 +94,7 @@ export function WebsiteCms({ flash }: { flash: (m: string) => void }) {
           <Field label="Tagline"><input className={inp} value={cfg.identity.tagline} onChange={(e) => patch((c) => { c.identity.tagline = e.target.value; })} /></Field>
           <Field label="Font"><input className={inp} value={cfg.identity.font} onChange={(e) => patch((c) => { c.identity.font = e.target.value; })} /></Field>
           <ImageField label="Logo (optional) — URL or upload" value={cfg.identity.logoUrl ?? ""} onChange={(v) => patch((c) => { c.identity.logoUrl = v; })} />
+          <ImageField label="Full / Stretch Logo (optional) — URL or upload" value={cfg.identity.fullLogoUrl ?? ""} onChange={(v) => patch((c) => { c.identity.fullLogoUrl = v; })} />
           <ImageField label="Favicon (optional) — URL or upload" value={cfg.identity.faviconUrl ?? ""} onChange={(v) => patch((c) => { c.identity.faviconUrl = v; })} />
           <ColorField label="Primary Color" value={cfg.identity.primaryColor} onChange={(v) => patch((c) => { c.identity.primaryColor = v; })} />
           <ColorField label="Secondary Color" value={cfg.identity.secondaryColor} onChange={(v) => patch((c) => { c.identity.secondaryColor = v; })} />

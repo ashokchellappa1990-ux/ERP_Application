@@ -8,7 +8,10 @@
 // value the API can't function without); the settings screen shows it purely
 // as information — always-on, always-mandatory, no Enabled/Mandatory toggles
 // at all — since turning it off would break the screen it belongs to.
-export interface DocFieldDef { key: string; label: string; mandatoryable: boolean; gst?: boolean; group: string; locked?: boolean }
+// `editableToggle` — this field can additionally be locked read-only once it
+// already has a value from its source record (e.g. a weighment), independent
+// of Enabled/Mandatory — see FieldSetting.editable / fieldEditable() below.
+export interface DocFieldDef { key: string; label: string; mandatoryable: boolean; gst?: boolean; group: string; locked?: boolean; editableToggle?: boolean }
 export interface DocScreen { key: string; label: string; module: string; feature: string; fields: DocFieldDef[] }
 
 const FEATURES: DocFieldDef[] = [
@@ -96,6 +99,11 @@ const loadDispatchFields: DocFieldDef[] = [
   { key: "helperName", label: "Helper Name", mandatoryable: false, group: "Driver Details" },
   { key: "helperMobile", label: "Helper Mobile", mandatoryable: false, group: "Driver Details" },
   { key: "weighmentManagement", label: "Weighment Management Section", mandatoryable: false, group: "Weighment" },
+  // Editable toggle only — whether staff can type/override the weight once a
+  // value is already known from the First/Second Weighment record. Never
+  // locks the field when there's genuinely no value yet (see fieldEditable()).
+  { key: "tareWeight", label: "Pre-Loading Tare Weight", mandatoryable: false, editableToggle: true, group: "Weighment" },
+  { key: "grossWeight", label: "Post-Loading Gross Weight", mandatoryable: false, editableToggle: true, group: "Weighment" },
   { key: "loadingBay", label: "Loading Bay", mandatoryable: false, group: "Loading Details" },
   { key: "supervisor", label: "Supervisor", mandatoryable: false, group: "Loading Details" },
   { key: "packages", label: "Packages", mandatoryable: false, group: "Loading Details" },
@@ -117,6 +125,13 @@ const loadDispatchFields: DocFieldDef[] = [
   { key: "paymentCollection", label: "Payment Collection Section", mandatoryable: false, group: "Other" },
   { key: "accountingPostingDetails", label: "Accounting Posting Details Section", mandatoryable: false, group: "Other" },
   { key: "remarks", label: "Remarks", mandatoryable: false, group: "Other" },
+  // Items table columns — editable toggle only, no Enabled/Mandatory (the
+  // Items section itself is controlled by Dispatch Configuration's Item
+  // Capture Mode, not here). Locks once a line has a product selected.
+  { key: "itemQty", label: "Item Quantity", mandatoryable: false, editableToggle: true, group: "Items" },
+  { key: "itemRate", label: "Item Rate", mandatoryable: false, editableToggle: true, group: "Items" },
+  { key: "itemDiscPct", label: "Item Discount %", mandatoryable: false, editableToggle: true, group: "Items" },
+  { key: "itemTaxPct", label: "Item Tax %", mandatoryable: false, editableToggle: true, group: "Items" },
 ];
 
 // Supplier Master — field keys mirror supplierConfig.ts's SField.name 1:1
@@ -378,7 +393,12 @@ export const DOC_SCREENS: DocScreen[] = [
 /** Keys that are configurable meta-fields (everything else on a form always shows). */
 export const CONFIGURABLE_FIELD_KEYS = ["salesperson", "buyer", "paymentTerms", "deliveryMethod", "customerNote", "note", "terms", "attachments"];
 
-export interface FieldSetting { enabled: boolean; mandatory: boolean }
+// `editable` only applies to fields with `editableToggle: true` — undefined
+// elsewhere. true = this field's own existing logic decides editability
+// unchanged; false = ADDITIONALLY lock it once it already has a value from
+// its source (on top of whatever logic already governs it) — never locks a
+// genuinely empty field. See fieldEditable().
+export interface FieldSetting { enabled: boolean; mandatory: boolean; editable?: boolean }
 export type DocScreenConfig = Record<string, FieldSetting>;
 export type DocFieldsConfig = Record<string, DocScreenConfig>;
 
@@ -389,7 +409,9 @@ function buildDefault(): DocFieldsConfig {
     for (const f of s.fields) {
       // sensible defaults: most enabled; mandatory off; composition/no-gst handled by company flag
       // locked fields (already hard-required by the form) always default on+mandatory
-      cfg[s.key][f.key] = f.locked ? { enabled: true, mandatory: true } : { enabled: true, mandatory: false };
+      cfg[s.key][f.key] = f.locked
+        ? { enabled: true, mandatory: true }
+        : { enabled: true, mandatory: false, ...(f.editableToggle ? { editable: true } : {}) };
     }
   }
   return cfg;
@@ -401,6 +423,13 @@ export const DEFAULT_DOC_FIELDS_CONFIG: DocFieldsConfig = buildDefault();
 // mandatoryable field above, so listing it here doesn't silently make it
 // optional for existing tenants until an admin deliberately turns it off.
 DEFAULT_DOC_FIELDS_CONFIG.vehicle_gate_entry.vehicleNumber.mandatory = true;
+// Tare/Gross Weight default to "locked once known" (editable:false), matching
+// the behavior these fields already had before this toggle existed — neither
+// was ever overridable once a weighment record supplied a value. Item
+// Qty/Rate/Disc/Tax default to editable:true (unchanged — always typable
+// today). Either can be flipped per-tenant from Document Field Settings.
+DEFAULT_DOC_FIELDS_CONFIG.load_dispatch.tareWeight.editable = false;
+DEFAULT_DOC_FIELDS_CONFIG.load_dispatch.grossWeight.editable = false;
 
 /** Resolve a module + feature key to a configured screen key (or null if not configured). */
 export function screenKeyFor(module: "sales" | "purchase", feature: string): string | null {
@@ -420,6 +449,16 @@ export function fieldMust(screen: string | null, key: string, fallback = false):
   if (!screen) return fallback;
   if (isLocked(screen, key)) return true;
   return DEFAULT_DOC_FIELDS_CONFIG[screen]?.[key]?.mandatory ?? fallback;
+}
+/** Whether a field configured with `editableToggle` can currently be typed
+ * into. `hasValue` is whether this field ALREADY has a value from its
+ * authoritative source right now (not whatever's transiently typed into the
+ * input) — a field is never locked while it's genuinely empty, however the
+ * setting is configured, so there's always a way to fill it in. */
+export function fieldEditable(screen: string | null, key: string, hasValue: boolean, fallback = true): boolean {
+  if (!screen) return fallback || !hasValue;
+  const editable = DEFAULT_DOC_FIELDS_CONFIG[screen]?.[key]?.editable ?? fallback;
+  return editable || !hasValue;
 }
 export function setFieldSetting(screen: string, key: string, patch: Partial<FieldSetting>) {
   const sc = DEFAULT_DOC_FIELDS_CONFIG[screen] ?? (DEFAULT_DOC_FIELDS_CONFIG[screen] = {});

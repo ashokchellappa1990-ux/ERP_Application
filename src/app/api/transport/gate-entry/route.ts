@@ -204,6 +204,12 @@ export async function GET(req: Request) {
     // status/action for that row instead of the raw physical gate status.
     gateEntryIds.length ? prisma.loadDispatch.findMany({ where: { vehicleGateEntryId: { in: gateEntryIds }, deletedAt: null }, orderBy: { id: "desc" }, select: { id: true, vehicleGateEntryId: true, status: true, totalQty: true, saleId: true, dispatchDate: true, paymentMode: true } }) : Promise.resolve([]),
   ]);
+  // Second Weighment already recorded? — drives the list's "Second Weighment"
+  // vs "Dispatch" action for an Inside Factory row (existence only, not the
+  // weight itself — the figures are lazily fetched per-row on hover/expand).
+  const secondWeighedIds = gateEntryIds.length
+    ? new Set((await prisma.postLoadingWeighment.findMany({ where: { gateEntryId: { in: gateEntryIds } }, select: { gateEntryId: true } })).map((w) => w.gateEntryId))
+    : new Set<number>();
   // Display-only "Loading" / "Loading Completed" overlay from the public QR
   // Start/Complete Loading page — deliberately NOT the same thing as
   // r.status (which still only ever moves via the Dispatch/Complete/Exit
@@ -294,6 +300,7 @@ export async function GET(req: Request) {
       // Lazily fetched on hover/expand — see /[id]/hover-detail — not eager-loaded here anymore.
       productName: null as string | null,
       preLoadWeight: null as number | null, postLoadWeight: null as number | null, netWeight: null as number | null,
+      hasSecondWeighment: secondWeighedIds.has(r.id),
       saleType: sale?.paymentMode ?? null, saleOutstanding: sale ? Number(sale.total) - Number(sale.amountPaid) : null,
       createdAt: r.createdAt.toISOString(),
       entryType: r.entryType, supplierId: r.supplierId, supplierName: r.supplierName,

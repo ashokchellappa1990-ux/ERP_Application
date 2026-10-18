@@ -97,25 +97,38 @@ export default function LoginPage() {
   const modules = id?.loginModules ?? [];
   const trustItems = id?.loginTrustItems ?? [];
   const showModules = (id?.loginShowModules ?? true) && modules.length > 0;
-  const showTrust = (id?.loginShowTrust ?? true) && trustItems.length > 0;
+  // Layout — split %, left-panel content mode, and the panel-seam shape are all
+  // config-driven (Website CMS → Theme & Identity → "Login Screen Layout").
+  // Declared early — `showTrust` below depends on it.
+  const splitPct = Math.max(30, Math.min(70, Number(id?.loginSplitPercent) || 58));
+  const leftImageOnly = (id?.loginLeftMode ?? "content") === "image";
+  // "image only" mode hides this — the uploaded infographic typically already
+  // has its own feature/trust summary baked into the bottom of the image, so
+  // a separate badge row under it is both redundant and takes vertical room
+  // that could go to the image instead (which "contain" uses fully).
+  const showTrust = (id?.loginShowTrust ?? true) && trustItems.length > 0 && !leftImageOnly;
   const showCode = id?.loginShowCodeSnippet ?? true;
   const newsItems = id?.loginNewsItems ?? [];
   const showNews = (id?.loginShowNews ?? true) && newsItems.length > 0;
   const capabilityItems = id?.loginCapabilityItems ?? [];
   const showCapabilities = (id?.loginShowCapabilities ?? true) && capabilityItems.length > 0;
-  // Layout — split %, left-panel content mode, and the panel-seam shape are all
-  // config-driven (Website CMS → Theme & Identity → "Login Screen Layout").
-  const splitPct = Math.max(30, Math.min(70, Number(id?.loginSplitPercent) || 58));
-  const leftImageOnly = (id?.loginLeftMode ?? "content") === "image";
   const dividerStyle = id?.loginDividerStyle ?? "diagonal";
   const isStraightDivider = dividerStyle === "straight";
   const leftClipPath = isStraightDivider ? undefined : dividerClipPath(dividerStyle, DIVIDER_BLEED);
   const rightBgImage = (id?.loginRightBgImageUrl ?? "").trim();
   const rightBgOpacity = Math.max(0, Math.min(100, Number(id?.loginRightBgOpacity) || 0)) / 100;
   // The uploaded photo — scoped to the MIDDLE region only (not the whole aside),
-  // so "contain"+"center" positions it relative to just the space actually left
-  // between the header/news-ticker and the footer, never overlapping either.
-  // A brand-tinted scrim (mixed with `transparent`, not `black` — see history)
+  // so it's positioned relative to just the space actually left between the
+  // header/news-ticker and the footer, never overlapping either. "contain" —
+  // the box's height is fixed by the flex layout (not by this image), so
+  // pinning width to 100% instead would make a tall/portrait image overflow
+  // vertically and get silently cropped top/bottom by the aside's own
+  // overflow-hidden (confirmed: cut off the uploaded infographic's own title
+  // and footer rows) — "contain" is the only sizing that guarantees the whole
+  // image is always visible, whatever its aspect ratio. "image only" mode
+  // also hides the separate trust-strip footer below (see `showTrust`), so
+  // the image gets the full height to render as large as its shape allows. A
+  // brand-tinted scrim (mixed with `transparent`, not `black` — see history)
   // keeps text readable in "content" mode; "image only" uses a much lighter one.
   const midBgStyle: React.CSSProperties = bgImage
     ? {
@@ -124,7 +137,12 @@ export default function LoginPage() {
           : `linear-gradient(180deg, color-mix(in srgb, ${HERO_PRIMARY} 45%, transparent) 0%, color-mix(in srgb, ${HERO_PRIMARY} 62%, transparent) 55%, color-mix(in srgb, black 55%, transparent) 100%), url(${bgImage})`,
         backgroundSize: "contain",
         backgroundRepeat: "no-repeat",
-        backgroundPosition: "center",
+        // Anchored to the top (not vertically centered) — with the trust
+        // footer hidden in "image only" mode the box is often taller than the
+        // image needs, and centering would float it with uneven blank space
+        // above and below; anchoring top keeps it flush under the News &
+        // Updates gap instead, reading as deliberately placed, not adrift.
+        backgroundPosition: "center top",
       }
     : {};
   // "Login Screen Layout" pattern pickers — same engine as the marketing site's
@@ -178,7 +196,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#F8FAFC]">
+    <div className="flex h-screen overflow-hidden bg-[#F8FAFC]">
       {/* ================ LEFT PANEL — width/mode/seam all config-driven ================ */}
       <aside
         className="relative hidden min-w-0 flex-col justify-between overflow-hidden p-9 text-white lg:flex xl:p-11"
@@ -231,9 +249,9 @@ export default function LoginPage() {
             growing spacer in "image only" mode so the background photo shows
             through, centered, between the header and footer. */}
         {leftImageOnly ? (
-          <div className="relative flex-1" style={midBgStyle} />
+          <div className="relative mt-6 flex-1" style={midBgStyle} />
         ) : (
-          <div className="relative min-w-0 flex-1 overflow-y-auto py-8" style={midBgStyle}>
+          <div className="relative mt-6 min-w-0 flex-1 overflow-y-auto py-8" style={midBgStyle}>
             {/* `justify-evenly` spreads these sections across whatever height the
                 middle area actually has — no more dead space clustering at the
                 bottom on tall screens/short content, and it still scrolls
@@ -381,16 +399,16 @@ export default function LoginPage() {
         </div>
 
         {/* Card */}
-        <div className="flex flex-1 items-center justify-center px-6 py-8 sm:px-10">
+        <div className="flex flex-1 items-center justify-center overflow-y-auto px-6 py-8 sm:px-10">
           <div className="w-full max-w-[420px]">
             {/* Mobile logo */}
             <div className="mb-8 flex justify-center lg:hidden">
               <BrandLogo />
             </div>
 
-            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-7 shadow-[0_10px_40px_-12px_rgba(15,23,42,0.18)] sm:p-9">
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white px-7 pb-7 pt-4 shadow-[0_10px_40px_-12px_rgba(15,23,42,0.18)] sm:px-9 sm:pb-9 sm:pt-5">
               <div className="mb-7 text-center">
-                <div className="mb-4 flex justify-center">
+                <div className="mb-3 flex justify-center">
                   <HexMark />
                 </div>
                 <h2 className="text-[1.6rem] font-bold tracking-tight text-[#0F172A]">
@@ -548,9 +566,23 @@ function SocialButton({ icon, label }: { icon: React.ReactNode; label: string })
   );
 }
 
-/** The hexagon brand mark (matches the sidebar logo) shown atop the sign-in card. */
+/** The brand mark shown atop the sign-in card — the full/stretch wordmark logo
+ *  (Website CMS → Theme & Identity → "Full / Stretch Logo") when the tenant's
+ *  uploaded one, since there's room for the wide version here; falls back to
+ *  the small square mark (matches the sidebar logo), then the default glyph. */
 function HexMark() {
   const brand = useBrand();
+  if (brand.fullLogoUrl) {
+    // Full-width BOX (genuinely left-to-right aligned) at a taller height
+    // than before — close enough to the card's edges for a mark+wordmark
+    // shape like this tenant's without going back to the uncapped render
+    // that towered over "Welcome Back!". `object-contain` never distorts or
+    // crops the artwork, so if it's not itself a wide/landscape image, it'll
+    // still center with some clear space either side at this height — the
+    // correct, undistorted render of that shape, not a layout bug. Reaching
+    // true edge-to-edge needs a wide/landscape version of the logo uploaded.
+    return <img src={brand.fullLogoUrl} alt={brand.productName || "Logo"} className="h-24 w-full object-contain" />;
+  }
   if (brand.logoUrl) {
     return <img src={brand.logoUrl} alt={brand.productName || "Logo"} className="h-14 w-14 rounded-2xl object-contain shadow-md" />;
   }

@@ -13,7 +13,7 @@ import { AppLoader } from "@/components/ui/AppLoader";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { BankPicker, emptyBank, type BankValue } from "@/components/finance/BankPicker";
-import { fieldOn, fieldMust } from "@/lib/settings/docFieldsConfig";
+import { fieldOn, fieldMust, fieldEditable } from "@/lib/settings/docFieldsConfig";
 import { roundTonQty } from "@/lib/settings/transportConfigDefaults";
 import { AccountingPostingDetails } from "@/components/transport/AccountingPostingDetails";
 import { FetchWeightButton } from "@/components/shared/FetchWeightButton";
@@ -111,6 +111,10 @@ export function DirectLoadDispatchForm() {
   const [gateMatching, setGateMatching] = useState(false);
   const [preWeighment, setPreWeighment] = useState<PreWeighmentRow[] | null>(null);
   const [preWeighmentLoading, setPreWeighmentLoading] = useState(false);
+  // User-typed override for Tare Weight — only ever shown/used when Document
+  // Field Settings has it set Editable (see tareWeightEditable below); seeded
+  // from the First Weighment record once it loads, in applyGateEntry.
+  const [tareWeightInput, setTareWeightInput] = useState("");
   // Second Weighment already recorded for the linked gate entry (Transport →
   // Second Weighment) — when present it IS the post-loading gross weight, so it's
   // shown read-only and never re-posted from here.
@@ -154,11 +158,20 @@ export function DirectLoadDispatchForm() {
       if (j.ok && j.config) setEnableWeighbridgeFetch(!!j.config.flags?.enableWeighbridgeFetch);
     }).catch(() => {});
   }, []);
-  const tareWeight = preWeighment && preWeighment.length ? preWeighment[0].tareWeight : null;
+  const tareWeightSource = preWeighment && preWeighment.length ? preWeighment[0].tareWeight : null;
+  // Document Field Settings → Load & Dispatch → Tare Weight "Editable": off
+  // locks it once the First Weighment record supplies a value; always
+  // typable while there's genuinely no record yet (fieldEditable's own rule).
+  const tareWeightEditable = fieldEditable(SCREEN, "tareWeight", tareWeightSource != null);
+  const tareWeight = tareWeightEditable && tareWeightInput.trim() !== "" ? n(tareWeightInput) : tareWeightSource;
   const postNetWeight = tareWeight != null && n(postGrossWeight) > 0 ? r2(n(postGrossWeight) - tareWeight) : null;
   // An existing Second Weighment always counts as "captured now", whatever the
   // Capture Later/Now toggle or Dispatch Configuration says.
   const weightTiming: "now" | "later" = exitWeighment ? "now" : postWeightTiming;
+  // Document Field Settings → Load & Dispatch → Post-Loading Gross Weight
+  // "Editable": off locks it once a Second Weighment already supplies it;
+  // always typable while there's genuinely no weighment yet (Capture Now).
+  const grossWeightEditable = fieldEditable(SCREEN, "grossWeight", exitWeighment != null);
 
   useEffect(() => {
     (async () => {
@@ -506,7 +519,9 @@ export function DirectLoadDispatchForm() {
         fetch(`/api/transport/pre-weighment?gateEntryId=${hit.id}`, { cache: "no-store" }).then((r) => r.json()),
         fetch(`/api/transport/post-weighment?gateEntryId=${hit.id}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
       ]);
-      setPreWeighment(pre.ok ? pre.rows : []);
+      const preRows: PreWeighmentRow[] = pre.ok ? pre.rows : [];
+      setPreWeighment(preRows);
+      setTareWeightInput(preRows[0] ? String(preRows[0].tareWeight) : "");
       const exit = post.ok ? (post.rows as { grossWeight: number; operator: string | null; weighDate: string | null }[])[0] : undefined;
       if (exit && exit.grossWeight > 0) {
         setExitWeighment({ grossWeight: exit.grossWeight, operator: exit.operator, weighDate: exit.weighDate });
@@ -515,11 +530,11 @@ export function DirectLoadDispatchForm() {
       } else {
         setExitWeighment(null);
       }
-    } catch { setPreWeighment([]); setExitWeighment(null); }
+    } catch { setPreWeighment([]); setTareWeightInput(""); setExitWeighment(null); }
     setPreWeighmentLoading(false);
   }
   function clearGateEntry() {
-    setVehicleGateEntryId(null); setLinkedGateNo(""); setPreWeighment(null);
+    setVehicleGateEntryId(null); setLinkedGateNo(""); setPreWeighment(null); setTareWeightInput("");
     if (exitWeighment) { setPostGrossWeight(""); setPostOperator(""); }
     setExitWeighment(null);
   }
@@ -603,7 +618,7 @@ export function DirectLoadDispatchForm() {
     if (isSplit && payCat === "partial" && splitTotal >= totalAmountToCollect) { toast.error("Split payment lines must add up to less than the total amount to be collected for a partial collection."); return; }
     if (transitPassQtyMode === "Manual" && n(transitPassQtyManual) < 0) { toast.error("Enter a valid Transit Pass quantity."); return; }
     if (weightTiming === "now" && vehicleGateEntryId && n(postGrossWeight) <= 0) { toast.error("Enter a valid post-loading gross weight, or switch Weighment Management to “Later”."); return; }
-    if (requireWeighment && vehicleGateEntryId && tareWeight == null) { toast.error("Pre-Loading Weighment must be completed for the linked Vehicle Gate Entry before this dispatch can be created (per Dispatch Configuration)."); return; }
+    if (requireWeighment && vehicleGateEntryId && tareWeight == null) { toast.error("First Weighment must be completed for the linked Vehicle Gate Entry before this dispatch can be created (per Dispatch Configuration)."); return; }
     setSubmitting(true);
     const payload = {
       source: "DIRECT_CUSTOMER" as const,
@@ -834,8 +849,15 @@ export function DirectLoadDispatchForm() {
             <>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Fld label={`Pre-Loading Tare Weight (In Kgs)${requireWeighment ? " *" : ""}`}>
-                  <input readOnly value={preWeighmentLoading ? "Loading…" : tareWeight != null ? String(tareWeight) : "Not yet weighed"} className={cn(inp, "cursor-not-allowed bg-surface-2 font-semibold", tareWeight == null && requireWeighment ? "text-danger" : "text-foreground")} />
-                  {tareWeight == null && requireWeighment && !preWeighmentLoading && <p className="mt-1 text-2xs text-danger">Required by Dispatch Configuration — complete the Pre-Loading Weighment first.</p>}
+                  {!preWeighmentLoading && tareWeightEditable ? (
+                    <div className="flex gap-1.5">
+                      <input type="number" min={0} step="0.001" value={tareWeightInput} onChange={(e) => setTareWeightInput(e.target.value)} placeholder="Not yet weighed" className={inp} />
+                      {enableWeighbridgeFetch && <FetchWeightButton connected={wb.state === "connected"} liveWeight={wb.liveWeight} onFetch={(kg) => setTareWeightInput(String(kg))} />}
+                    </div>
+                  ) : (
+                    <input readOnly value={preWeighmentLoading ? "Loading…" : tareWeight != null ? String(tareWeight) : "Not yet weighed"} className={cn(inp, "cursor-not-allowed bg-surface-2 font-semibold", tareWeight == null && requireWeighment ? "text-danger" : "text-foreground")} />
+                  )}
+                  {tareWeight == null && requireWeighment && !preWeighmentLoading && <p className="mt-1 text-2xs text-danger">Required by Dispatch Configuration — complete the First Weighment first.</p>}
                 </Fld>
                 <Fld label="Weighed On">
                   <input readOnly value={preWeighmentLoading ? "" : preWeighment?.[0] ? `${preWeighment[0].weighDate ?? "—"}${preWeighment[0].weighTime ? ` ${preWeighment[0].weighTime}` : ""}` : "—"} className={cn(inp, "cursor-not-allowed bg-surface-2")} />
@@ -859,7 +881,7 @@ export function DirectLoadDispatchForm() {
               )}
               {weightTiming === "now" && (
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  {exitWeighment ? (
+                  {exitWeighment && !grossWeightEditable ? (
                     <>
                       <Fld label="Post-Loading Gross Weight (In Kgs)">
                         <input readOnly value={String(exitWeighment.grossWeight)} className={cn(inp, "cursor-not-allowed bg-surface-2 font-semibold text-foreground")} />
@@ -869,13 +891,14 @@ export function DirectLoadDispatchForm() {
                     </>
                   ) : (
                     <>
-                      <Fld label="Post-Loading Gross Weight (In Kgs) *">
+                      <Fld label={`Post-Loading Gross Weight (In Kgs)${exitWeighment ? "" : " *"}`}>
                         <div className="flex gap-1.5">
                           <input type="number" min={0} step="0.001" value={postGrossWeight} onChange={(e) => setPostGrossWeight(e.target.value)} className={inp} />
                           {enableWeighbridgeFetch && <FetchWeightButton connected={wb.state === "connected"} liveWeight={wb.liveWeight} onFetch={(kg) => setPostGrossWeight(String(kg))} />}
                         </div>
                       </Fld>
                       <Fld label="Operator"><input value={postOperator} onChange={(e) => setPostOperator(e.target.value)} className={inp} /></Fld>
+                      {exitWeighment && <p className="sm:col-span-2 -mt-1 text-2xs text-subtle">Pre-filled from the Second Weighment recorded{exitWeighment.weighDate ? ` on ${exitWeighment.weighDate}` : ""} for {linkedGateNo} — Document Field Settings allows changing it here.</p>}
                     </>
                   )}
                   <div className="sm:col-span-2 flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 text-xs">
@@ -997,6 +1020,16 @@ export function DirectLoadDispatchForm() {
                 // weighbridge net weight there, so lock it here too instead of
                 // letting it be typed over and silently disagree with weight.
                 const qtyFromWeight = weightTiming === "now" && lines.length === 1 && !!l.productId;
+                // Document Field Settings → Load & Dispatch → Item Qty/Rate/Disc/Tax
+                // "Editable": off locks each once the line has a product selected
+                // (the moment these first get their values, from the product
+                // master / weight) — editable:true (the default) never locks
+                // them, matching today's always-editable behavior exactly.
+                const itemHasValue = !!l.productId;
+                const qtyLocked = qtyFromWeight || !fieldEditable(SCREEN, "itemQty", itemHasValue);
+                const rateLocked = !fieldEditable(SCREEN, "itemRate", itemHasValue);
+                const discLocked = discFrozen || !fieldEditable(SCREEN, "itemDiscPct", itemHasValue);
+                const taxLocked = !fieldEditable(SCREEN, "itemTaxPct", itemHasValue);
                 return (
                 <tr key={l.id} className="border-b border-border last:border-0 align-middle">
                   <td className="px-2 py-1.5" title={l.productName || undefined}>
@@ -1013,26 +1046,40 @@ export function DirectLoadDispatchForm() {
                   )}
                   <td className="px-2 py-1.5">
                     <input
-                      type="number" value={l.qty} readOnly={qtyFromWeight}
-                      onChange={(e) => { if (!qtyFromWeight) updLine(l.id, { qty: e.target.value.slice(0, 10) }); }}
-                      title={qtyFromWeight ? "Comes from the Post-Loading net weight above — not manually editable." : undefined}
-                      className={cn(inpSm, "w-full text-right", qtyFromWeight && "cursor-not-allowed bg-surface-2 text-muted")}
+                      type="number" value={l.qty} readOnly={qtyLocked}
+                      onChange={(e) => { if (!qtyLocked) updLine(l.id, { qty: e.target.value.slice(0, 10) }); }}
+                      title={qtyFromWeight ? "Comes from the Post-Loading net weight above — not manually editable." : qtyLocked ? "Locked by Document Field Settings." : undefined}
+                      className={cn(inpSm, "w-full text-right", qtyLocked && "cursor-not-allowed bg-surface-2 text-muted")}
                     />
                   </td>
                   <td className="px-2 py-1.5 text-2xs text-muted">{l.uom || "—"}</td>
-                  <td className="px-2 py-1.5"><input type="number" value={l.rate} onChange={(e) => updLine(l.id, { rate: e.target.value })} className={cn(inpSm, "w-full text-right")} /></td>
+                  <td className="px-2 py-1.5">
+                    <input
+                      type="number" value={l.rate} readOnly={rateLocked}
+                      onChange={(e) => { if (!rateLocked) updLine(l.id, { rate: e.target.value }); }}
+                      title={rateLocked ? "Locked by Document Field Settings." : undefined}
+                      className={cn(inpSm, "w-full text-right", rateLocked && "cursor-not-allowed bg-surface-2 text-muted")}
+                    />
+                  </td>
                   <td className="px-2 py-1.5 text-right tabular-nums text-muted">{c.gross.toFixed(2)}</td>
                   <td className="px-2 py-1.5">
                     <input
-                      type="number" value={l.discPct} disabled={discFrozen}
-                      onChange={(e) => { touchedDiscRef.current.add(l.id); updLine(l.id, { discPct: e.target.value }); }}
-                      placeholder="0"
-                      className={cn(inpSm, "w-full text-right", discFrozen && "cursor-not-allowed bg-surface-2 text-subtle")}
+                      type="number" value={l.discPct} disabled={discFrozen} readOnly={discLocked}
+                      onChange={(e) => { if (!discLocked) { touchedDiscRef.current.add(l.id); updLine(l.id, { discPct: e.target.value }); } }}
+                      placeholder="0" title={discFrozen ? undefined : discLocked ? "Locked by Document Field Settings." : undefined}
+                      className={cn(inpSm, "w-full text-right", discLocked && "cursor-not-allowed bg-surface-2 text-subtle")}
                     />
                   </td>
                   <td className="px-2 py-1.5 text-right tabular-nums text-muted">{c.discAmount.toFixed(2)}</td>
                   <td className="px-2 py-1.5 text-right tabular-nums text-muted">{c.taxable.toFixed(2)}</td>
-                  <td className="px-2 py-1.5"><input type="number" value={l.taxPct} onChange={(e) => updLine(l.id, { taxPct: e.target.value })} placeholder="0" className={cn(inpSm, "w-full text-right")} /></td>
+                  <td className="px-2 py-1.5">
+                    <input
+                      type="number" value={l.taxPct} readOnly={taxLocked}
+                      onChange={(e) => { if (!taxLocked) updLine(l.id, { taxPct: e.target.value }); }}
+                      placeholder="0" title={taxLocked ? "Locked by Document Field Settings." : undefined}
+                      className={cn(inpSm, "w-full text-right", taxLocked && "cursor-not-allowed bg-surface-2 text-muted")}
+                    />
+                  </td>
                   <td className="px-2 py-1.5 text-right tabular-nums text-muted">{c.taxAmount.toFixed(2)}</td>
                   <td className="px-2 py-1.5 text-right tabular-nums font-semibold text-foreground">{c.net.toFixed(2)}</td>
                   <td className="px-2 py-1.5 text-center"><button onClick={() => removeLine(l.id)} className="text-subtle hover:text-danger"><X className="h-4 w-4" /></button></td>

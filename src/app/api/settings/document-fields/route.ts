@@ -8,7 +8,9 @@ import { settingScope, resolveScoped } from "@/lib/settings/settingScope";
 import type { ScopeUser } from "@/lib/auth/scope";
 
 export interface DocumentFieldConfigData {
-  screens: Record<string, Record<string, { enabled: boolean; mandatory: boolean }>>;
+  // `editable` only meaningful for fields with `editableToggle` (see
+  // src/lib/settings/docFieldsConfig.ts) — undefined elsewhere.
+  screens: Record<string, Record<string, { enabled: boolean; mandatory: boolean; editable?: boolean }>>;
   grn: Record<string, { enabled: boolean; mandatory: boolean }>;
   company: { gstEnabled: boolean; compositionScheme: boolean; showHsn: boolean; hsnMandatory: boolean };
 }

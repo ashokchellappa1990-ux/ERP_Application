@@ -49,6 +49,11 @@ export interface HomeSection { id: string; enabled: boolean }
 export interface WebsiteConfig {
   identity: {
     productName: string; tagline: string; logoText: string; logoUrl?: string; faviconUrl?: string;
+    /** Full/stretch wordmark logo (name + tagline baked into one wide image) —
+     *  shown wherever there's room for it (e.g. above "Welcome Back!" on the
+     *  sign-in card), distinct from `logoUrl` (the small square mark used in
+     *  tight spaces like the sidebar/topbar). Falls back to `logoUrl` when unset. */
+    fullLogoUrl?: string;
     /** Background photo for the sign-in screen's left brand panel (uploaded from the CMS). */
     loginImageUrl?: string;
     /** Sign-in screen left-panel content — all editable from Website CMS → Theme

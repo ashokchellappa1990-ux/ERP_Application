@@ -43,6 +43,9 @@ interface BrandConfig {
   fontFamily?: string;
   /** Logo shown in topbar / login. Falls back to the wordmark when unset. */
   logoUrl?: string;
+  /** Full/stretch wordmark logo — shown wherever there's room for the wide
+   *  version (e.g. the sign-in card); falls back to `logoUrl` when unset. */
+  fullLogoUrl?: string;
   /** Product / tenant display name. */
   productName?: string;
   /** Short tagline shown under the wordmark. */
@@ -145,7 +148,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         setBrandState((prev) => {
           // Reset colour/font/gradient to the tenant theme, but preserve the brand
           // identity (name / logo / tagline) which comes from the system setting.
-          const next: BrandConfig = { productName: prev.productName, logoUrl: prev.logoUrl, tagline: prev.tagline };
+          const next: BrandConfig = { productName: prev.productName, logoUrl: prev.logoUrl, fullLogoUrl: prev.fullLogoUrl, tagline: prev.tagline };
           if (t.primaryColor) next.primaryColor = t.primaryColor;
           if (t.secondaryColor) next.secondaryColor = t.secondaryColor;
           if (t.accentColor) next.accentColor = t.accentColor;
@@ -169,13 +172,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const j = await fetch("/api/website/config", { cache: "no-store" }).then((r) => r.json());
-        const id = j?.config?.identity as { productName?: string; logoText?: string; logoUrl?: string } | undefined;
+        const id = j?.config?.identity as { productName?: string; logoText?: string; logoUrl?: string; fullLogoUrl?: string } | undefined;
         if (!active || !id) return;
         const name = (id.productName || id.logoText || "").trim();
         setBrandState((prev) => {
           const next: BrandConfig = { ...prev };
           if (name) next.productName = name;
           if (id.logoUrl) next.logoUrl = id.logoUrl;
+          if (id.fullLogoUrl) next.fullLogoUrl = id.fullLogoUrl;
           localStorage.setItem(BRAND_KEY, JSON.stringify(next));
           return next;
         });
