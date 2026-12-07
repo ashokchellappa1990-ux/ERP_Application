@@ -18,7 +18,7 @@ export const NOTIFICATION_RULE_EVENTS: NotificationEventDef[] = [
   { key: "purchase_bill_posted", module: "Purchase", label: "Purchase Bill Posted", wired: true },
   { key: "purchase_order_approved", module: "Purchase", label: "Purchase Order Approved", wired: false },
   { key: "supplier_payment_posted", module: "Purchase", label: "Supplier Payment Posted", wired: false },
-  { key: "dispatch_confirmed", module: "Dispatch", label: "Dispatch Confirmed", wired: false },
+  { key: "dispatch_confirmed", module: "Dispatch", label: "Dispatch Confirmed", wired: true },
   { key: "delivery_status_updated", module: "Dispatch", label: "Delivery Status Updated", wired: false },
   { key: "low_stock_alert", module: "Inventory", label: "Low Stock Alert", wired: false },
   { key: "approval_request", module: "Workflow", label: "Approval Request", wired: false },

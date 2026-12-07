@@ -4,6 +4,7 @@ import { getWhatsAppConfigForScope, resolveApiKey } from "@/lib/settings/whatsap
 import { getProvider } from "@/lib/whatsapp/provider";
 import { getSmsConfigForScope, resolveSmsApiKey } from "@/lib/settings/smsConfig";
 import { sendSms } from "@/lib/notifications/sms/sms.service";
+import { sendPushToUser } from "@/lib/push/webpush";
 
 const BATCH_SIZE = 20;
 
@@ -57,6 +58,23 @@ export async function POST(req: Request) {
 
   for (const row of rows) {
     try {
+      if (row.channel === "push") {
+        // No per-tenant config lookup here — unlike WhatsApp/SMS, push has
+        // no provider credentials to resolve (VAPID is app-wide); the
+        // PushSubscription rows themselves are the only per-tenant state,
+        // and sendPushToUser() already looks those up by (tenantId, userId).
+        if (!row.targetUserId) throw new Error("No target user on this push outbox row.");
+        const vars = row.variablesJson as Record<string, unknown>;
+        const title = typeof vars._title === "string" ? vars._title : "Notification";
+        const body = typeof vars._renderedBody === "string" ? vars._renderedBody : "";
+        const results = await sendPushToUser(row.tenantId, row.targetUserId, { title, body, url: `/notifications/${row.id}` });
+        const okCount = results.filter((r) => r.ok).length;
+        if (!okCount) throw new Error(results[0]?.error ?? "No registered device accepted the push.");
+        await prisma.notificationOutbox.update({ where: { id: row.id }, data: { status: "Submitted", submittedAt: new Date(), lastError: null } });
+        sent += 1;
+        continue;
+      }
+
       if (row.channel === "sms") {
         const cfg = await smsCfgFor(row.tenantId, row.businessId, row.branchId);
         const apiKey = resolveSmsApiKey(cfg);

@@ -64,7 +64,7 @@ export function NotificationLogsScreen() {
           <option value="">All Statuses</option>{Object.keys(STATUS_TONE).map((s) => <option key={s}>{s}</option>)}
         </select>
         <select className={inp} value={filters.channel} onChange={(e) => set("channel")(e.target.value)}>
-          <option value="">All Channels</option><option value="whatsapp">WhatsApp</option><option value="sms">SMS</option>
+          <option value="">All Channels</option><option value="whatsapp">WhatsApp</option><option value="sms">SMS</option><option value="push">Push</option>
         </select>
         <div className="relative"><Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-subtle" /><input className={cn(inp, "pl-7")} placeholder="Recipient" value={filters.recipient} onChange={(e) => set("recipient")(e.target.value)} /></div>
         <input className={inp} placeholder="Document No." value={filters.documentNo} onChange={(e) => set("documentNo")(e.target.value)} />
@@ -83,7 +83,7 @@ export function NotificationLogsScreen() {
                 <td className="px-4 py-3 text-xs text-foreground">{NOTIFICATION_RULE_EVENTS.find((e) => e.key === r.event)?.label ?? r.event}</td>
                 <td className="px-4 py-3 text-2xs text-muted">{r.documentNo ?? `${r.documentType} #${r.documentId}`}</td>
                 <td className="px-4 py-3"><p className="text-xs text-foreground">{r.recipientName ?? r.recipientType}</p><p className="font-mono text-2xs text-subtle">{r.recipientPhoneMasked}</p></td>
-                <td className="px-4 py-3 text-center"><Badge tone="neutral">{r.channel === "sms" ? "SMS" : "WhatsApp"}</Badge></td>
+                <td className="px-4 py-3 text-center"><Badge tone="neutral">{r.channel === "sms" ? "SMS" : r.channel === "push" ? "Push" : "WhatsApp"}</Badge></td>
                 <td className="px-4 py-3 text-center text-2xs text-muted">{r.attempts}/{r.maxAttempts}</td>
                 <td className="px-4 py-3 text-center"><Badge tone={STATUS_TONE[r.status] ?? "neutral"}>{r.status}</Badge></td>
                 <td className="px-4 py-3 text-right">

@@ -1500,6 +1500,7 @@ model Tenant {
   smsConfigurations         SmsConfiguration[]
   smsTemplates              SmsTemplate[]
   pushSubscriptions         PushSubscription[]
+  pushTemplates             PushTemplate[]
   accountingConfigurations  AccountingConfiguration[]
   documentFieldConfigs      DocumentFieldConfig[]
   purchaseInvoices          PurchaseInvoice[]
@@ -10651,12 +10652,21 @@ model NotificationRule {
   // on a given row, selected by `channel`.
   smsTemplateId Int?
   smsTemplate   SmsTemplate? @relation(fields: [smsTemplateId], references: [id])
+  // Sibling FK for the push channel, same reasoning as smsTemplateId above.
+  pushTemplateId Int?
+  pushTemplate   PushTemplate? @relation(fields: [pushTemplateId], references: [id])
   language      String       @default("en") @db.VarChar(10)
 
+  // Ignored entirely for channel "push" (see src/lib/whatsapp/recipients.ts) —
+  // Customer/Supplier have no login/push subscription, and "Owner" has no
+  // single well-defined meaning there either; push recipients are always
+  // explicit, via additionalRecipientsJson below.
   notifyOwner              Boolean @default(true)
   notifyCustomer           Boolean @default(false)
   notifySupplier           Boolean @default(false)
-  // Internal recipients — [{ userId }] — looked up for phone via User.mobile.
+  // Internal recipients — [{ userId }] — looked up for phone via User.mobile
+  // (whatsapp/sms) or for an enabled PushSubscription (push, the only
+  // recipient source that channel uses).
   additionalRecipientsJson Json?
   includeDocumentLink      Boolean @default(false)
 
@@ -10698,10 +10708,23 @@ model NotificationOutbox {
   recipientName  String? @db.VarChar(160)
   recipientPhone String  @db.VarChar(20) // normalized E.164
 
-  // "whatsapp" | "sms" — disambiguates rows once "provider" alone can't
-  // (e.g. "twilio" is used by both channels). Defaulted so every
-  // pre-existing row still reads as the WhatsApp row it always was.
+  // "whatsapp" | "sms" | "push" — disambiguates rows once "provider" alone
+  // can't (e.g. "twilio" is used by both whatsapp and sms). Defaulted so
+  // every pre-existing row still reads as the WhatsApp row it always was.
   channel String @default("whatsapp") @db.VarChar(10)
+
+  // Which signed-in User this row targets — only meaningful for channel
+  // "push" (Web Push is inherently per-user; WhatsApp/SMS rows leave this
+  // null, they already have recipientPhone). This is what the bell icon's
+  // own feed queries by (src/app/api/notifications/mine/route.ts) and what
+  // process-outbox passes to sendPushToUser().
+  targetUserId Int?
+  // When the target user actually opened /notifications/{id} — via the
+  // bell dropdown OR by tapping the OS push notification, both land on the
+  // same page. Distinct from the delivery-status columns below (those
+  // track whether the PROVIDER delivered it, not whether the person looked
+  // at it). Drives the bell's unread count (`viewedAt IS NULL`).
+  viewedAt DateTime?
 
   // Which provider actually sent (or will send) this row — "meta" for every
   // row enqueued by this pass; kept so a historical non-Meta row (none exist
@@ -10736,6 +10759,7 @@ model NotificationOutbox {
   @@index([tenantId, status, nextAttemptAt])
   @@index([tenantId, documentType, documentId])
   @@index([providerMessageId])
+  @@index([tenantId, channel, targetUserId])
   @@map("notification_outbox")
 }
 
@@ -10828,6 +10852,47 @@ model SmsTemplate {
   @@map("sms_templates")
 }
 
+/// A push notification template — the push counterpart of SmsTemplate,
+/// simpler still (no DLT fields — push has no telecom-regulator concept),
+/// but with its own `title`, since unlike an SMS/WhatsApp message an OS
+/// push notification is title + body, not one flat string. `title` and
+/// `bodyText` are each rendered independently through the same
+/// {{n}}-placeholder mechanism (src/lib/whatsapp/events.ts's
+/// renderTemplate, called once per field).
+model PushTemplate {
+  id         Int    @id @default(autoincrement())
+  tenantId   Int
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  businessId Int?
+
+  code     String @db.VarChar(60)
+  name     String @db.VarChar(150)
+  module   String @db.VarChar(30)
+  event    String @db.VarChar(60)
+  language String @default("en") @db.VarChar(10)
+
+  title         String @db.VarChar(120)
+  bodyText      String @db.Text
+  // Ordered [{ index: 1, label: "Buyer Name", sourceField: "customerName" }, ...]
+  variablesJson Json
+
+  approvalStatus  String  @default("Draft") @db.VarChar(16) // Draft | Pending | Approved | Rejected | Paused | Disabled
+  rejectionReason String? @db.VarChar(300)
+  version         Int     @default(1)
+  active          Boolean @default(true)
+
+  createdBy Int?
+  updatedBy Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  rules NotificationRule[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, module, event])
+  @@map("push_templates")
+}
+
 /// A browser/device's Web Push subscription (PWA Phase 1) — one row per
 /// (browser × device) a user has granted notification permission on and
 /// registered via the service worker (src/components/push/
@@ -10838,9 +10903,14 @@ model SmsTemplate {
 /// registration — see src/lib/push/webpush.ts. A 404/410 response when
 /// sending means the browser revoked/expired it; that row is deleted, not
 /// just disabled, since there's nothing to resubscribe without the user
-/// opting back in. Deliberately NOT wired into NotificationRule/
-/// NotificationOutbox yet (Phase 2) — Phase 1 only proves subscribe → test
-/// push → tap → view detail works end to end.
+/// opting back in. `endpoint` is VARCHAR(1024) CHARACTER SET ascii (not
+/// utf8mb4) — different push services (FCM, Mozilla, WNS, OEM relays)
+/// return endpoint URLs of very different lengths, and a plain 4-byte/char
+/// utf8mb4 VARCHAR can't go much past ~768 chars while staying under
+/// InnoDB's ~3072-byte UNIQUE-index limit; ascii (endpoints are always
+/// plain ASCII) gets 1024 usable chars for the same index-byte cost. See
+/// scripts/mig-push-widen-endpoint.mjs (was VARCHAR(500) utf8mb4
+/// originally, which was too short for a second phone's endpoint URL).
 model PushSubscription {
   id       Int    @id @default(autoincrement())
   tenantId Int
@@ -10848,7 +10918,7 @@ model PushSubscription {
   userId   Int
   user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  endpoint  String  @unique @db.VarChar(500)
+  endpoint  String  @unique @db.VarChar(1024)
   p256dh    String  @db.VarChar(255)
   authKey   String  @db.VarChar(100)
   userAgent String? @db.VarChar(300)

@@ -408,6 +408,23 @@ export async function completeLoadDispatch(scope: ActiveScope, user: Actor, id: 
 
   await prisma.loadDispatch.update({ where: { id }, data: { status: "Dispatched", completedBy: user.id, completedAt: new Date(), dispatchVoucherPosted: dav.posted, dispatchClearingAmount: dav.dispatchClearingAmount, dispatchReceivableAmount: dav.dispatchReceivableAmount } });
   await writeAudit(prisma, user, { action: "load_dispatch.complete", entity: "LoadDispatch", entityId: id, summary: `Completed Load & Dispatch ${doc.dispatchNo}${doc.docType === "StockTransfer" ? " — posted via existing dispatch engine" : doc.docType === "Customer" ? " — stock reduced" : ""}`, businessId: scope.businessId ?? null, branchId: scope.branchId ?? null });
+
+  // The actual "Load & Dispatch submitted" moment — distinct from (and
+  // earlier than) "sales_invoice_posted" below, which only fires later from
+  // the separate Delivery Challan / Post Invoice actions. customerId is only
+  // set for docType "Customer" — Branch/StockTransfer/etc. dispatches have
+  // no Customer row to resolve WhatsApp/SMS recipients against (push
+  // recipients are unaffected either way, see recipients.ts's push branch).
+  void enqueueNotificationEvent({
+    event: "dispatch_confirmed", module: "Dispatch", documentType: "LoadDispatch", documentId: id, documentNo: doc.dispatchNo,
+    scope: { tenantId: scope.tenantId, businessId: scope.businessId ?? null, branchId: scope.branchId ?? null },
+    customerId: doc.partyType === "Customer" ? doc.partyId : null, createdBy: user.id,
+    fields: {
+      partyName: doc.partyName ?? "", dispatchNo: doc.dispatchNo, dispatchDate: doc.dispatchDate,
+      driverName: doc.driverName ?? "", vehicleType: doc.vehicleType ?? "", docType: doc.docType,
+    },
+  });
+
   return { status: "Dispatched" as const };
 }
 

@@ -62,15 +62,17 @@ export function renderTemplate(bodyText: string, variables: { index: number; sou
  * src/app/api/sales/route.ts, src/lib/transport/loadDispatch.ts,
  * src/app/api/purchase/invoice/route.ts and its approve route).
  *
- * Fires BOTH channels independently (WhatsApp, then SMS) — each resolves
- * its own NotificationRule/config/template and is wrapped in its own
- * try/catch, so a problem on one channel never blocks the other. This
- * means every existing call-site automatically gained SMS support with no
- * changes of its own: the channel-agnostic `fields` map it already passes
- * drives whichever channel(s) have an enabled rule for this event. */
+ * Fires ALL THREE channels independently (WhatsApp, SMS, Push) — each
+ * resolves its own NotificationRule/config/template and is wrapped in its
+ * own try/catch, so a problem on one channel never blocks the others. This
+ * means every existing call-site automatically gains support for a newly-
+ * wired channel with no changes of its own: the channel-agnostic `fields`
+ * map it already passes drives whichever channel(s) have an enabled rule
+ * for this event. */
 export async function enqueueNotificationEvent(input: EnqueueEventInput): Promise<void> {
   await enqueueForChannel("whatsapp", input);
   await enqueueForChannel("sms", input);
+  await enqueueForChannel("push", input);
 }
 
 /** Only enqueues when: the event has an ENABLED NotificationRule for this
@@ -86,6 +88,51 @@ async function enqueueForChannel(channel: NotificationChannel, input: EnqueueEve
   try {
     const { rule, recipients } = await resolveRecipients({ event: input.event, scope: input.scope, customerId: input.customerId, supplierId: input.supplierId, channel });
     if (!rule || !recipients.length) return;
+
+    if (channel === "push") {
+      const template = rule.pushTemplateId
+        ? await prisma.pushTemplate.findFirst({ where: { id: rule.pushTemplateId, tenantId: input.scope.tenantId, active: true, approvalStatus: "Approved" } })
+        : null;
+      if (!template) {
+        await writeAudit(prisma, { id: input.createdBy ?? 0, tenantId: input.scope.tenantId }, {
+          action: "push.notification.skipped", entity: input.documentType, entityId: input.documentId,
+          summary: `Push notification for "${input.event}" skipped — no active, approved Push template configured on the rule.`,
+          businessId: input.scope.businessId, branchId: input.scope.branchId,
+        });
+        return;
+      }
+      const variables = (template.variablesJson as { index: number; label: string; sourceField: string }[] | null) ?? [];
+      const { renderedBody: renderedTitle } = renderTemplate(template.title, variables, input.fields);
+      const { renderedBody } = renderTemplate(template.bodyText, variables, input.fields);
+
+      for (const r of recipients) {
+        const idempotencyKey = `${input.scope.tenantId}:${input.event}:${input.documentId}:${r.phone}:${channel}:${r.userId}`;
+        try {
+          await prisma.notificationOutbox.create({
+            data: {
+              tenantId: input.scope.tenantId, businessId: input.scope.businessId ?? undefined, branchId: input.scope.branchId ?? undefined,
+              module: input.module, event: input.event, documentType: input.documentType, documentId: input.documentId,
+              recipientType: r.recipientType, recipientName: r.name ?? undefined, recipientPhone: r.phone, targetUserId: r.userId,
+              channel, provider: "webpush", templateId: template.id, templateVersion: template.version,
+              variablesJson: { ...input.fields, _title: renderedTitle, _renderedBody: renderedBody },
+              idempotencyKey, status: "Pending", maxAttempts: rule.maxAttempts, nextAttemptAt: new Date(),
+              createdBy: input.createdBy ?? undefined,
+            },
+          });
+        } catch (err) {
+          const code = (err as { code?: string } | null)?.code;
+          if (code !== "P2002") console.error("[push] enqueue error", input.event, r.userId, err);
+        }
+      }
+
+      await writeAudit(prisma, { id: input.createdBy ?? 0, tenantId: input.scope.tenantId }, {
+        action: "push.notification.enqueued", entity: input.documentType, entityId: input.documentId,
+        summary: `Push notification "${input.event}" queued for ${recipients.length} recipient(s) — ${input.documentNo}`,
+        meta: { recipients: recipients.map((r) => ({ type: r.recipientType, userId: r.userId })) },
+        businessId: input.scope.businessId, branchId: input.scope.branchId,
+      });
+      return;
+    }
 
     if (channel === "sms") {
       const template = rule.smsTemplateId

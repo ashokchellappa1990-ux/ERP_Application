@@ -14,14 +14,21 @@ export const STATUS_TONE: Record<string, "neutral" | "warning" | "success" | "da
  * (src/app/(app)/notifications/[id]/page.tsx), so both always show
  * identical content from the same row shape (mapNotificationOutboxRow). */
 export function NotificationDetailCard({ detail, retrying, onRetry }: { detail: NotificationLogRow; retrying?: boolean; onRetry?: () => void }) {
+  const channelLabel = detail.channel === "sms" ? "SMS" : detail.channel === "push" ? "Push" : "WhatsApp";
   return (
     <>
       <div className="space-y-3 p-5 text-sm">
+        {(detail.title || detail.body) && (
+          <div className="rounded-lg border border-border bg-surface-2 p-3">
+            {detail.title && <p className="font-bold text-foreground">{detail.title}</p>}
+            {detail.body && <p className="mt-0.5 whitespace-pre-wrap text-xs text-muted">{detail.body}</p>}
+          </div>
+        )}
         <Row label="Status"><Badge tone={STATUS_TONE[detail.status] ?? "neutral"}>{detail.status}</Badge></Row>
         <Row label="Event">{NOTIFICATION_RULE_EVENTS.find((e) => e.key === detail.event)?.label ?? detail.event}</Row>
         <Row label="Document">{detail.documentNo ?? `${detail.documentType} #${detail.documentId}`}</Row>
         <Row label="Recipient">{detail.recipientName ?? detail.recipientType} ({detail.recipientPhoneMasked})</Row>
-        <Row label="Channel">{detail.channel === "sms" ? "SMS" : "WhatsApp"}</Row>
+        <Row label="Channel">{channelLabel}</Row>
         <Row label="Provider">{detail.provider}{detail.providerMessageId ? ` · ${detail.providerMessageId}` : ""}</Row>
         <Row label="Attempts">{detail.attempts} / {detail.maxAttempts}</Row>
         <div className="grid grid-cols-2 gap-2 text-2xs text-muted">

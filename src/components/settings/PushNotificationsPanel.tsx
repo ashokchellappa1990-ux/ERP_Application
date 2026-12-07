@@ -1,27 +1,36 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, Send, Loader2, Smartphone, Trash2, Search, Download, CheckCircle2 } from "lucide-react";
+import Link from "next/link";
+import { Bell, Send, Loader2, Smartphone, Trash2, Search, Download, CheckCircle2, FileText, ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { Switch } from "@/components/ui/Switch";
 import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { pushSupported, subscribeToPush } from "@/lib/push/pushClient";
 import { useInstallPrompt } from "@/lib/push/useInstallPrompt";
+import { NOTIFICATION_RULE_EVENTS } from "@/lib/whatsapp/eventCatalogue";
 
 interface DeviceRow { id: number; endpoint: string; userAgent: string | null; createdAt: string; lastUsedAt: string | null }
 interface UserOpt { id: number; fullName: string; email: string }
 interface NotificationOpt { id: number; event: string; documentType: string; documentId: number; status: string; createdAt: string }
+interface PushTemplateOpt { id: number; name: string; event: string; approvalStatus: string; active: boolean }
+interface RuleRow {
+  event: string; module: string; label: string; wired: boolean;
+  rule: { id: number; enabled: boolean; pushTemplateId: number | null; additionalRecipientsJson: { userId?: number }[] | null } | null;
+}
 
 const inp = "h-9 w-full rounded-md border border-border-strong bg-surface px-2.5 text-sm text-foreground placeholder:text-subtle focus:border-primary focus:outline-none";
 const Fld = ({ label, children }: { label: string; children: React.ReactNode }) => <div><label className="mb-1 block text-2xs font-semibold text-muted">{label}</label>{children}</div>;
 
-/** Settings → Push Notifications (PWA Phase 1) — "enable on this device" +
- * manage your own devices + Send Test Push. Deliberately NOT wired into
- * the real Sales/Purchase notification engine yet — see
- * src/lib/whatsapp/events.ts's doc comment; this proves the pipeline
- * (subscribe → push → tap → view detail) works, same bootstrapping role
- * Send Test SMS/Message played before their real rules were enabled. */
+/** Settings → Push Notifications — "enable on this device" + manage your
+ * own devices + Send Test Push + real Notification Rules (Phase 2: push
+ * is now wired into real business events, e.g. Dispatch Confirmed — see
+ * src/lib/transport/loadDispatch.ts). Recipients for this channel are
+ * always an explicit staff picker (additionalRecipientsJson) — no Owner/
+ * Customer/Supplier concept, see src/lib/whatsapp/recipients.ts's push
+ * branch for why. */
 export function PushNotificationsPanel() {
   const toast = useToast();
   const { canInstall, isStandalone, promptInstall } = useInstallPrompt();
@@ -31,6 +40,8 @@ export function PushNotificationsPanel() {
   const [devices, setDevices] = useState<DeviceRow[]>([]);
   const [users, setUsers] = useState<UserOpt[]>([]);
   const [removing, setRemoving] = useState<number | null>(null);
+  const [rules, setRules] = useState<RuleRow[]>([]);
+  const [templates, setTemplates] = useState<PushTemplateOpt[]>([]);
 
   const [targetUserId, setTargetUserId] = useState<number | "">("");
   const [testMode, setTestMode] = useState<"sample-sales" | "sample-purchase" | "existing">("sample-sales");
@@ -42,8 +53,14 @@ export function PushNotificationsPanel() {
   const load = async () => {
     setLoading(true);
     try {
-      const j = await fetch("/api/settings/push-notifications", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
+      const [j, rj, tj] = await Promise.all([
+        fetch("/api/settings/push-notifications", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
+        fetch("/api/settings/notification-rules?channel=push", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
+        fetch("/api/settings/push-templates", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
+      ]);
       if (j.ok) { setDevices(j.subscriptions); setUsers(j.users); }
+      if (rj.ok) setRules(rj.rows);
+      if (tj.ok) setTemplates(tj.rows);
     } finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
@@ -80,6 +97,20 @@ export function PushNotificationsPanel() {
       const j = await fetch("/api/push/unsubscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: d.endpoint }) }).then((r) => r.json()).catch(() => ({}));
       if (j.ok) { toast.success("Removed."); load(); } else toast.error(j.message || "Could not remove.");
     } finally { setRemoving(null); }
+  }
+
+  async function saveRule(row: RuleRow, patchData: Partial<NonNullable<RuleRow["rule"]>>) {
+    const next = { enabled: false, pushTemplateId: null, additionalRecipientsJson: [] as { userId?: number }[], ...row.rule, ...patchData };
+    setRules((rs) => rs.map((r) => (r.event === row.event ? { ...r, rule: { id: r.rule?.id ?? 0, ...next } } : r)));
+    const j = await fetch("/api/settings/notification-rules", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: row.event, channel: "push", ...next }) }).then((r) => r.json()).catch(() => ({ ok: false }));
+    if (!j.ok) { toast.error(j.message || "Could not save the rule."); load(); }
+  }
+
+  function toggleRecipient(row: RuleRow, userId: number) {
+    const current = row.rule?.additionalRecipientsJson ?? [];
+    const has = current.some((r) => r.userId === userId);
+    const next = has ? current.filter((r) => r.userId !== userId) : [...current, { userId }];
+    saveRule(row, { additionalRecipientsJson: next });
   }
 
   async function sendTestPush() {
@@ -183,6 +214,47 @@ export function PushNotificationsPanel() {
         <div className="flex items-center justify-end gap-2 border-t border-border bg-surface-2 px-5 py-3">
           <Button size="sm" onClick={sendTestPush} disabled={sendingTest}>{sendingTest ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />} Send</Button>
         </div>
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card shadow-sm">
+        <div className="flex items-center justify-between border-b border-border bg-primary-subtle/30 px-5 py-3">
+          <span className="text-sm font-semibold text-foreground">Notification Rules</span>
+          <div className="flex items-center gap-3 text-2xs">
+            <Link href="/settings/push-templates" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"><FileText className="h-3.5 w-3.5" /> Manage Templates</Link>
+            <Link href="/settings/notification-logs" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"><ListChecks className="h-3.5 w-3.5" /> View Logs</Link>
+          </div>
+        </div>
+        <div className="divide-y divide-border">
+          {NOTIFICATION_RULE_EVENTS.map((def) => {
+            const row = rules.find((r) => r.event === def.key) ?? { event: def.key, module: def.module, label: def.label, wired: def.wired, rule: null };
+            const r = row.rule;
+            const eligibleTemplates = templates.filter((t) => t.event === def.key && t.active);
+            const recipientIds = new Set((r?.additionalRecipientsJson ?? []).map((x) => x.userId));
+            return (
+              <div key={def.key} className="flex flex-wrap items-start gap-3 px-5 py-3">
+                <div className="min-w-[160px] flex-1">
+                  <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">{def.label}{!def.wired && <Badge tone="neutral">Not yet wired</Badge>}</span>
+                  <span className="text-2xs text-subtle">{def.module}</span>
+                </div>
+                <select className={cn(inp, "w-56")} value={r?.pushTemplateId ?? ""} onChange={(e) => saveRule(row, { pushTemplateId: e.target.value ? Number(e.target.value) : null })} disabled={!r?.enabled}>
+                  <option value="">— Select template —</option>
+                  {eligibleTemplates.map((t) => <option key={t.id} value={t.id}>{t.name}{t.approvalStatus !== "Approved" ? ` (${t.approvalStatus})` : ""}</option>)}
+                </select>
+                <div className="flex min-w-[200px] max-w-xs flex-1 flex-wrap gap-1.5">
+                  {users.map((u) => (
+                    <button key={u.id} type="button" disabled={!r?.enabled} onClick={() => toggleRecipient(row, u.id)}
+                      className={cn("rounded-full border px-2 py-0.5 text-2xs", recipientIds.has(u.id) ? "border-primary bg-primary-subtle/40 text-primary" : "border-border text-muted")}>
+                      {u.fullName}
+                    </button>
+                  ))}
+                  {!users.length && <span className="text-2xs text-subtle">No staff users found.</span>}
+                </div>
+                <Switch checked={r?.enabled ?? false} onChange={(v) => saveRule(row, { enabled: v })} aria-label={`Enable ${def.label}`} />
+              </div>
+            );
+          })}
+        </div>
+        <p className="border-t border-border bg-info-subtle/40 px-5 py-2.5 text-2xs text-info">A rule only fires once its template is Active, Approved, and at least one recipient (click their name above to toggle) has enabled push on a device. Unlike WhatsApp/SMS, push has no Owner/Customer/Supplier — pick the specific staff members who should be notified.</p>
       </div>
     </div>
   );

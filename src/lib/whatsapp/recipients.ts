@@ -6,8 +6,11 @@ import { normalizePhone } from "@/lib/whatsapp/phone";
 import type { NotificationRule } from "@prisma/client";
 
 export type RecipientType = "Owner" | "Customer" | "Supplier" | "Internal";
-export type NotificationChannel = "whatsapp" | "sms";
-export interface ResolvedRecipient { recipientType: RecipientType; name: string | null; phone: string }
+export type NotificationChannel = "whatsapp" | "sms" | "push";
+// `userId` is only populated for channel "push" (Web Push is inherently
+// per-user — see src/lib/push/webpush.ts's sendPushToUser) — WhatsApp/SMS
+// recipients are phone-only and never set it.
+export interface ResolvedRecipient { recipientType: RecipientType; name: string | null; phone: string; userId?: number }
 
 export interface RecipientResolutionInput {
   event: string;
@@ -34,6 +37,21 @@ export async function resolveRecipients(input: RecipientResolutionInput): Promis
     input.scope,
   );
   if (!rule || !rule.enabled) return { rule, recipients: [] };
+
+  // Push has no per-tenant "integration enabled" config (no credentials to
+  // hold — VAPID is app-wide) and no Owner/Customer/Supplier concept (see
+  // the NotificationRule doc comment) — just the explicit staff picker,
+  // filtered to whoever actually has a device registered.
+  if (channel === "push") {
+    const extra = (rule.additionalRecipientsJson as { userId?: number }[] | null) ?? [];
+    const extraIds = extra.map((e) => e.userId).filter((id): id is number => typeof id === "number");
+    if (!extraIds.length) return { rule, recipients: [] };
+    const users = await prisma.user.findMany({
+      where: { id: { in: extraIds }, tenantId: input.scope.tenantId, pushSubscriptions: { some: { enabled: true } } },
+      select: { id: true, fullName: true, countryCode: true, mobile: true },
+    });
+    return { rule, recipients: users.map((u) => ({ recipientType: "Internal" as const, name: u.fullName, phone: `${u.countryCode}${u.mobile}`, userId: u.id })) };
+  }
 
   const cfg = channel === "sms" ? await getSmsConfigForScope(input.scope) : await getWhatsAppConfigForScope(input.scope);
   if (!cfg.enabled) return { rule, recipients: [] };

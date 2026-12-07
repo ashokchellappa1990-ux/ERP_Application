@@ -2,13 +2,14 @@
 
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Bell, Search, Menu, LogOut, GitBranch } from "lucide-react";
+import { Search, Menu, LogOut, GitBranch } from "lucide-react";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { useScope } from "@/components/scope/ScopeProvider";
 import { useSession } from "@/components/auth/SessionProvider";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AppLoader } from "@/components/ui/AppLoader";
 import { FloatingAssistant } from "@/components/ai/FloatingAssistant";
+import { NotificationBell } from "@/components/layout/NotificationBell";
 import {
   getCompanyProfile,
   subscribeCompanyProfile,
@@ -118,14 +119,7 @@ export function Topbar({ onMenu }: TopbarProps) {
 
         <FloatingAssistant />
 
-        <button
-          type="button"
-          className="touch-target relative grid place-items-center rounded-md border border-border bg-surface text-muted transition hover:bg-surface-2 hover:text-foreground"
-          aria-label="Notifications"
-        >
-          <Bell className="h-[18px] w-[18px]" />
-          <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-danger ring-2 ring-surface" />
-        </button>
+        <NotificationBell />
 
         {/* User menu — from the active session */}
         <div className="ml-1 flex items-center gap-2.5 rounded-md py-1 pl-1.5 pr-1">

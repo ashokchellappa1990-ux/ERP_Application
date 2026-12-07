@@ -176,6 +176,7 @@ export const NAV_SECTIONS: NavSection[] = [
           { label: "SMS Templates", href: "/settings/sms-templates", icon: MessageSquare },
           { label: "Notification Logs", href: "/settings/notification-logs", icon: ListChecks },
           { label: "Push Notifications", href: "/settings/push-notifications", icon: BellRing },
+          { label: "Push Templates", href: "/settings/push-templates", icon: Bell },
           { label: "Sales Settings", href: "/settings/sales", icon: ReceiptText },
           { label: "Purchase Configuration", href: "/settings/purchase", icon: Truck },
           { label: "Dispatch Configuration", href: "/settings/dispatch-config", icon: SlidersHorizontal },
