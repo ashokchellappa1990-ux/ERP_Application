@@ -1,5 +1,6 @@
 import * as webpushNs from "web-push";
 import { prisma } from "@/lib/db/prisma";
+import { VAPID_PUBLIC_KEY_DEFAULT, VAPID_SUBJECT_DEFAULT } from "@/lib/push/vapidConfig";
 
 // Web Push sender (PWA Phase 1) — wraps the `web-push` package, the
 // standard implementation of RFC 8291 (Message Encryption) + VAPID
@@ -17,9 +18,12 @@ import { prisma } from "@/lib/db/prisma";
 // instead of the module's exports. Falling back to the namespace object
 // itself when `.default` isn't there works correctly either way.
 const webpush = (webpushNs as unknown as { default?: typeof webpushNs }).default ?? webpushNs;
-const vapidPublicKey = process.env.VAPID_PUBLIC_KEY ?? "";
+// Only VAPID_PRIVATE_KEY has no committed default — it's the one real
+// secret here (see vapidConfig.ts's doc comment for why the other two are
+// safe to commit).
+const vapidPublicKey = process.env.VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY_DEFAULT;
 const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY ?? "";
-const vapidSubject = process.env.VAPID_SUBJECT ?? "";
+const vapidSubject = process.env.VAPID_SUBJECT || VAPID_SUBJECT_DEFAULT;
 if (vapidPublicKey && vapidPrivateKey && vapidSubject) {
   webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
 }

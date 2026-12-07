@@ -6,6 +6,7 @@
 // ServiceWorkerRegistrar.tsx) so registering the SW (silent, always done)
 // and requesting notification permission (an explicit user action, never
 // an auto-popup) stay independently triggerable.
+import { VAPID_PUBLIC_KEY_DEFAULT } from "@/lib/push/vapidConfig";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -20,8 +21,7 @@ export function pushSupported(): boolean {
 
 export async function subscribeToPush(): Promise<{ ok: boolean; message: string }> {
   if (!pushSupported()) return { ok: false, message: "This browser doesn't support push notifications." };
-  const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  if (!vapidKey) return { ok: false, message: "Push notifications aren't configured on this server yet." };
+  const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY_DEFAULT;
 
   const permission = await Notification.requestPermission();
   if (permission !== "granted") return { ok: false, message: "Notification permission was not granted." };
