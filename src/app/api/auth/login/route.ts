@@ -72,6 +72,11 @@ export async function POST(req: Request) {
       message: "Signed in.",
       redirect: "/dashboard",
       user: toPublicUser(user),
+      // Also returned in-body (not just Set-Cookie) for a native mobile
+      // client with no cookie jar — it stores this and sends it back as
+      // `Authorization: Bearer <token>`. Same value the browser already
+      // gets via the cookie; not a new exposure, just a second channel.
+      token,
     });
     res.cookies.set(SESSION_COOKIE, token, sessionCookieOptions(!!remember));
     return res;

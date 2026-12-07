@@ -5,6 +5,7 @@ import { writeAudit, type AuditActor } from "@/lib/audit/log";
 import { createDispatch, postDispatch, loadRequestForDispatch } from "@/lib/warehouse/dispatch";
 import { postMovement, consumeLots } from "@/lib/inventory/ledger";
 import { createSaleTx, type PreparedSale } from "@/lib/sales/createSale";
+import { enqueueNotificationEvent } from "@/lib/whatsapp/events";
 import { evaluateForSale } from "@/lib/discount/service";
 import { getDispatchConfig } from "@/lib/settings/dispatchConfig";
 import { getAccountingConfig } from "@/lib/settings/accountingConfig";
@@ -626,6 +627,7 @@ export async function generateDeliveryChallanForLoadDispatch(scope: ActiveScope,
     throw new Error("Update Payment Collection before generating the Delivery Challan — it posts the Sales Invoice automatically in Automatic mode.");
   }
   let invoiceNo: string | null = null;
+  let postedSale: { id: number; prepared: PreparedSale } | null = null;
 
   // maxWait/timeout: createSaleTx posts a full sales journal + inventory
   // consumption sequentially against a remote RDS instance — the 5s Prisma
@@ -656,6 +658,7 @@ export async function generateDeliveryChallanForLoadDispatch(scope: ActiveScope,
       const prepared = await buildPreparedSale(scope.tenantId, doc, acctCfg, cfg, scope.businessId ?? null);
       const sale = await createSaleTx(tx, prepared, { user: { id: user.id, tenantId: scope.tenantId }, seg: { businessId: scope.businessId ?? undefined, branchId: scope.branchId ?? undefined }, stamp: opts.stamp, channel: "B2B", series: "b2b", skipInventoryMovement: true });
       invoiceNo = sale.invoiceNo; saleId = sale.id;
+      postedSale = { id: sale.id, prepared };
     }
 
     await tx.loadDispatch.update({ where: { id: doc.id }, data: { deliveryChallanId: dc.id, saleId: saleId ?? undefined, status: saleId ? "Sales Invoice Posted" : "Delivery Challan Generated" } });
@@ -663,6 +666,19 @@ export async function generateDeliveryChallanForLoadDispatch(scope: ActiveScope,
   }, { maxWait: 10_000, timeout: 30_000 });
 
   await writeAudit(prisma, user, { action: "load_dispatch.delivery_challan", entity: "LoadDispatch", entityId: id, summary: `Generated Delivery Challan for ${doc.dispatchNo}${invoiceNo ? `, invoice ${invoiceNo}` : ""}`, businessId: scope.businessId ?? null, branchId: scope.branchId ?? null });
+  if (postedSale && invoiceNo) {
+    const sale: { id: number; prepared: PreparedSale } = postedSale;
+    const outstanding = Math.max(0, sale.prepared.total - sale.prepared.amountPaid);
+    void enqueueNotificationEvent({
+      event: "sales_invoice_posted", module: "Sales", documentType: "Sale", documentId: sale.id, documentNo: invoiceNo,
+      scope: { tenantId: scope.tenantId, businessId: scope.businessId ?? null, branchId: scope.branchId ?? null },
+      customerId: sale.prepared.customerId ?? null, createdBy: user.id,
+      fields: {
+        customerName: sale.prepared.customerName || "Customer", invoiceNo, documentDate: new Date().toISOString().slice(0, 10),
+        total: sale.prepared.total.toFixed(2), outstanding: outstanding.toFixed(2), dueDate: "",
+      },
+    });
+  }
   return { deliveryChallanId: dcId, invoiceNo };
 }
 
@@ -676,6 +692,7 @@ export async function postSalesInvoiceForLoadDispatch(scope: ActiveScope, user: 
   if (!doc.paymentMode) throw new Error("Update Payment Collection before posting the Sales Invoice.");
 
   let invoiceNo = "";
+  let postedSale: { id: number; prepared: PreparedSale } | null = null;
   // maxWait/timeout: same P2028 risk as generateDeliveryChallanForLoadDispatch —
   // createSaleTx does several sequential round trips against a remote RDS instance.
   const acctCfg = await getAccountingConfig(user);
@@ -684,9 +701,23 @@ export async function postSalesInvoiceForLoadDispatch(scope: ActiveScope, user: 
     const prepared = await buildPreparedSale(scope.tenantId, doc, acctCfg, cfg, scope.businessId ?? null);
     const sale = await createSaleTx(tx, prepared, { user: { id: user.id, tenantId: scope.tenantId }, seg: { businessId: scope.businessId ?? undefined, branchId: scope.branchId ?? undefined }, stamp: opts.stamp, channel: "B2B", series: "b2b", skipInventoryMovement: true });
     invoiceNo = sale.invoiceNo;
+    postedSale = { id: sale.id, prepared };
     await tx.loadDispatch.update({ where: { id: doc.id }, data: { saleId: sale.id, status: "Sales Invoice Posted" } });
   }, { maxWait: 10_000, timeout: 30_000 });
   await writeAudit(prisma, user, { action: "load_dispatch.post_invoice", entity: "LoadDispatch", entityId: id, summary: `Posted Sales Invoice ${invoiceNo} for ${doc.dispatchNo}`, businessId: scope.businessId ?? null, branchId: scope.branchId ?? null });
+  if (postedSale) {
+    const sale: { id: number; prepared: PreparedSale } = postedSale;
+    const outstanding = Math.max(0, sale.prepared.total - sale.prepared.amountPaid);
+    void enqueueNotificationEvent({
+      event: "sales_invoice_posted", module: "Sales", documentType: "Sale", documentId: sale.id, documentNo: invoiceNo,
+      scope: { tenantId: scope.tenantId, businessId: scope.businessId ?? null, branchId: scope.branchId ?? null },
+      customerId: sale.prepared.customerId ?? null, createdBy: user.id,
+      fields: {
+        customerName: sale.prepared.customerName || "Customer", invoiceNo, documentDate: new Date().toISOString().slice(0, 10),
+        total: sale.prepared.total.toFixed(2), outstanding: outstanding.toFixed(2), dueDate: "",
+      },
+    });
+  }
   return { invoiceNo };
 }
 

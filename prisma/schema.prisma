@@ -1473,62 +1473,70 @@ model Tenant {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  businesses               Business[]
-  branches                 Branch[]
-  roles                    Role[]
-  users                    User[]
-  products                 Product[]
-  masterValues             MasterValue[]
-  openingStocks            OpeningStock[]
-  companySetups            CompanySetup[]
-  qrSettings               QrCodeSetting[]
-  inventoryLedger          InventoryLedger[]
-  inventoryBalances        InventoryBalance[]
-  inventoryLots            InventoryLot[]
-  goodsReceiptNotes        GoodsReceiptNote[]
-  suppliers                Supplier[]
-  payables                 Payable[]
-  generalSettings          GeneralSetting[]
-  salesSettings            SalesSetting[]
-  purchaseSettings         PurchaseSetting[]
-  dispatchConfigurations   DispatchConfiguration[]
-  accountingConfigurations AccountingConfiguration[]
-  documentFieldConfigs     DocumentFieldConfig[]
-  purchaseInvoices         PurchaseInvoice[]
-  posSettings              PosSetting[]
-  themeSettings            ThemeSetting[]
-  ledgerAccounts           LedgerAccount[]
-  journalEntries           JournalEntry[]
-  supplierPayments         SupplierPayment[]
-  customerCollections      CustomerCollection[]
-  accountingRules          AccountingRuleSetting?
-  openingBalances          OpeningBalance[]
-  financialPeriods         FinancialPeriod[]
-  expenseHeads             ExpenseHead[]
-  pettyCashConfig          PettyCashConfig?
-  pettyCashVouchers        PettyCashVoucher[]
-  customers                Customer[]
-  sales                    Sale[]
-  invoiceTemplates         InvoiceTemplate[]
-  salesReturns             SalesReturn[]
-  customerCredits          CustomerCredit[]
-  auditLogs                AuditLog[]
-  posTerminals             PosTerminal[]
-  shifts                   Shift[]
-  terminalShiftMaps        TerminalShiftMap[]
-  terminalSessions         TerminalSession[]
-  userTerminalMaps         UserTerminalMap[]
-  dayOpenings              DayOpening[]
-  dayClosings              DayClosing[]
-  cashDeclarations         CashDeclaration[]
-  shiftClosings            ShiftClosing[]
-  terminalCashTxns         TerminalCashTransaction[]
-  terminalFundXfers        TerminalFundTransfer[]
-  safeLockerTxns           SafeLockerTransaction[]
-  bankDeposits             BankDeposit[]
-  terminalClosingSummaries TerminalClosingSummary[]
-  daySummaries             DaySummary[]
-  salesExchanges           SalesExchange[]
+  businesses                Business[]
+  branches                  Branch[]
+  roles                     Role[]
+  users                     User[]
+  products                  Product[]
+  masterValues              MasterValue[]
+  openingStocks             OpeningStock[]
+  companySetups             CompanySetup[]
+  qrSettings                QrCodeSetting[]
+  inventoryLedger           InventoryLedger[]
+  inventoryBalances         InventoryBalance[]
+  inventoryLots             InventoryLot[]
+  goodsReceiptNotes         GoodsReceiptNote[]
+  suppliers                 Supplier[]
+  payables                  Payable[]
+  generalSettings           GeneralSetting[]
+  salesSettings             SalesSetting[]
+  purchaseSettings          PurchaseSetting[]
+  dispatchConfigurations    DispatchConfiguration[]
+  whatsAppConfigurations    WhatsAppConfiguration[]
+  whatsAppTemplates         WhatsAppTemplate[]
+  notificationRules         NotificationRule[]
+  notificationOutbox        NotificationOutbox[]
+  notificationWebhookEvents NotificationWebhookEvent[]
+  smsConfigurations         SmsConfiguration[]
+  smsTemplates              SmsTemplate[]
+  pushSubscriptions         PushSubscription[]
+  accountingConfigurations  AccountingConfiguration[]
+  documentFieldConfigs      DocumentFieldConfig[]
+  purchaseInvoices          PurchaseInvoice[]
+  posSettings               PosSetting[]
+  themeSettings             ThemeSetting[]
+  ledgerAccounts            LedgerAccount[]
+  journalEntries            JournalEntry[]
+  supplierPayments          SupplierPayment[]
+  customerCollections       CustomerCollection[]
+  accountingRules           AccountingRuleSetting?
+  openingBalances           OpeningBalance[]
+  financialPeriods          FinancialPeriod[]
+  expenseHeads              ExpenseHead[]
+  pettyCashConfig           PettyCashConfig?
+  pettyCashVouchers         PettyCashVoucher[]
+  customers                 Customer[]
+  sales                     Sale[]
+  invoiceTemplates          InvoiceTemplate[]
+  salesReturns              SalesReturn[]
+  customerCredits           CustomerCredit[]
+  auditLogs                 AuditLog[]
+  posTerminals              PosTerminal[]
+  shifts                    Shift[]
+  terminalShiftMaps         TerminalShiftMap[]
+  terminalSessions          TerminalSession[]
+  userTerminalMaps          UserTerminalMap[]
+  dayOpenings               DayOpening[]
+  dayClosings               DayClosing[]
+  cashDeclarations          CashDeclaration[]
+  shiftClosings             ShiftClosing[]
+  terminalCashTxns          TerminalCashTransaction[]
+  terminalFundXfers         TerminalFundTransfer[]
+  safeLockerTxns            SafeLockerTransaction[]
+  bankDeposits              BankDeposit[]
+  terminalClosingSummaries  TerminalClosingSummary[]
+  daySummaries              DaySummary[]
+  salesExchanges            SalesExchange[]
 
   @@map("tenants")
 }
@@ -1597,10 +1605,11 @@ model User {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  sessions     Session[]
-  activityLogs ActivityLog[]
-  companySetup CompanySetup?
-  terminalMaps UserTerminalMap[]
+  sessions          Session[]
+  activityLogs      ActivityLog[]
+  companySetup      CompanySetup?
+  terminalMaps      UserTerminalMap[]
+  pushSubscriptions PushSubscription[]
 
   @@index([tenantId])
   @@index([mobile])
@@ -10118,7 +10127,6 @@ model VehicleGateEntryItem {
   @@map("vehicle_gate_entry_items")
 }
 
-
 /// First Weighment — common to both flows, keyed off the gate entry's entryType:
 /// Sales (Dispatch) -> vehicle arrives empty, first weight = tareWeight
 /// Purchase (RawMaterial) -> vehicle arrives loaded, first weight = grossWeight
@@ -10521,6 +10529,337 @@ model DispatchConfiguration {
 
   @@unique([tenantId, businessId, branchId])
   @@map("dispatch_configurations")
+}
+
+/// WhatsApp Business provider integration (Settings → Notification → WhatsApp
+/// Integration) — Meta WhatsApp Cloud API. One row per tenant/business/branch
+/// scope, same override ladder as DispatchConfiguration (branch → business →
+/// tenant default) via settingScope()/resolveScoped(). This app uses ONE
+/// shared Meta Developer App for the whole platform (App ID/App Secret/
+/// Webhook Verify Token are env vars — see src/lib/whatsapp/metaGraphApi.ts);
+/// everything below is the per-tenant WABA/phone-number/token. `wabaId` and
+/// `phoneNumberId` are real, indexed columns (not inside `config`) because
+/// the inbound webhook needs an efficient, unique lookup by phone_number_id
+/// to know which tenant/business/branch an event belongs to — the one
+/// deliberate exception to the "everything else lives in the JSON blob"
+/// pattern. `config` holds everything else EXCEPT the raw access token —
+/// accessTokenEncrypted is itself inside this JSON blob but is never
+/// returned by a GET; see src/lib/crypto/secretBox.ts and
+/// src/app/api/settings/whatsapp-config/route.ts. Shape (informational —
+/// the JSON itself has no DB-level schema):
+///   { provider: "meta", environment: "sandbox"|"production",
+///     businessPhoneNumber, appId,
+///     accessTokenEncrypted, accessTokenLast4, ownerNotifyNumber,
+///     enabled, lastConnectionCheckAt, lastConnectionOk, lastConnectionDetail,
+///     lastWebhookEventAt }
+model WhatsAppConfiguration {
+  id         Int    @id @default(autoincrement())
+  tenantId   Int
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  businessId Int?
+  branchId   Int?
+
+  wabaId        String? @db.VarChar(64)
+  phoneNumberId String? @unique @db.VarChar(64)
+
+  config Json
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, businessId, branchId])
+  @@map("whatsapp_configurations")
+}
+
+/// A WhatsApp message template — internal draft content + (once submitted)
+/// the provider's own template id/approval state. Approval status is tracked
+/// SEPARATE from `active` (an admin can draft/deactivate locally regardless
+/// of whether WhatsApp itself has approved it) — only Approved + active
+/// templates are usable by a live NotificationRule.
+model WhatsAppTemplate {
+  id         Int    @id @default(autoincrement())
+  tenantId   Int
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  businessId Int?
+
+  code     String @db.VarChar(60) // internal unique code, e.g. "sales_invoice_posted_en"
+  name     String @db.VarChar(150)
+  module   String @db.VarChar(30) // Sales | Purchase | Dispatch | Inventory | Workflow
+  event    String @db.VarChar(60) // e.g. "sales_invoice_posted" — matches NotificationRule.event
+  category String @default("Utility") @db.VarChar(20) // Utility | Marketing | Authentication
+  language String @default("en") @db.VarChar(10) // internal/display language
+
+  // Meta's own template name (lowercase_snake_case, required by Meta) and
+  // locale code (e.g. "en_US", not bare "en") — distinct from `name`/
+  // `language` above, which are internal/display values. Null until the
+  // template has been named for submission to Meta.
+  metaTemplateName String? @db.VarChar(512)
+  languageCode     String  @default("en_US") @db.VarChar(10)
+
+  headerText    String? @db.VarChar(200)
+  bodyText      String  @db.Text
+  footerText    String? @db.VarChar(100)
+  buttonsJson   Json?
+  // Ordered [{ index: 1, label: "Buyer Name", sourceField: "customerName" }, ...]
+  variablesJson Json
+
+  providerTemplateId String? @db.VarChar(100) // Meta's numeric template id, once submitted
+  approvalStatus     String  @default("Draft") @db.VarChar(16) // Draft | Pending | Approved | Rejected | Paused | Disabled
+  rejectionReason    String? @db.VarChar(300)
+  version            Int     @default(1)
+  active             Boolean @default(true)
+
+  createdBy Int?
+  updatedBy Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  rules NotificationRule[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, module, event])
+  @@map("whatsapp_templates")
+}
+
+/// Per-event notification rule — enable/disable, which template, who gets
+/// notified. Same branch → business → tenant override ladder as every other
+/// scoped setting (settingScope()/resolveScoped()). `event` matches
+/// NOTIFICATION_EVENTS keys from src/lib/settings/notificationConfig.ts plus
+/// the two acceptance-critical keys this pass actually wires:
+/// "sales_invoice_posted" and "purchase_bill_posted".
+model NotificationRule {
+  id         Int    @id @default(autoincrement())
+  tenantId   Int
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  businessId Int?
+  branchId   Int?
+
+  module String @db.VarChar(30)
+  event  String @db.VarChar(60)
+  // "whatsapp" | "sms" — lets the same event have an independent rule per
+  // channel. Defaulted so every pre-existing row reads as the WhatsApp rule
+  // it always was.
+  channel String @default("whatsapp") @db.VarChar(10)
+
+  enabled    Boolean           @default(false)
+  templateId Int?
+  template   WhatsAppTemplate? @relation(fields: [templateId], references: [id])
+  // Sibling FK for the SMS channel — kept separate from templateId (rather
+  // than repurposing it) because templateId already carries a real DB
+  // foreign key into whatsapp_templates and can't also point at
+  // sms_templates rows. Only one of templateId/smsTemplateId is meaningful
+  // on a given row, selected by `channel`.
+  smsTemplateId Int?
+  smsTemplate   SmsTemplate? @relation(fields: [smsTemplateId], references: [id])
+  language      String       @default("en") @db.VarChar(10)
+
+  notifyOwner              Boolean @default(true)
+  notifyCustomer           Boolean @default(false)
+  notifySupplier           Boolean @default(false)
+  // Internal recipients — [{ userId }] — looked up for phone via User.mobile.
+  additionalRecipientsJson Json?
+  includeDocumentLink      Boolean @default(false)
+
+  // Repeat-send guard: skip creating another outbox row for the same
+  // (event, documentId, recipient) within this many minutes of the last one.
+  duplicateWindowMinutes Int @default(60)
+  maxAttempts            Int @default(5)
+
+  createdBy Int?
+  updatedBy Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, businessId, branchId, event, channel])
+  @@map("notification_rules")
+}
+
+/// The outbound WhatsApp queue AND the Notification Logs data source — one
+/// row per (event, document, recipient). Enqueued by
+/// src/lib/whatsapp/events.ts (enqueueNotificationEvent, called right after
+/// writeAudit at each posting call-site), drained by
+/// POST /api/notifications/process-outbox (an external scheduler calls this —
+/// see the deployment checklist; this app has no in-process background
+/// worker), status updated live by POST
+/// /api/notifications/webhook/meta as delivery events arrive.
+model NotificationOutbox {
+  id         Int    @id @default(autoincrement())
+  tenantId   Int
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  businessId Int?
+  branchId   Int?
+
+  module       String @db.VarChar(30)
+  event        String @db.VarChar(60)
+  documentType String @db.VarChar(30) // Sale | PurchaseInvoice | ...
+  documentId   Int
+
+  recipientType  String  @db.VarChar(16) // Owner | Customer | Supplier | Internal
+  recipientName  String? @db.VarChar(160)
+  recipientPhone String  @db.VarChar(20) // normalized E.164
+
+  // "whatsapp" | "sms" — disambiguates rows once "provider" alone can't
+  // (e.g. "twilio" is used by both channels). Defaulted so every
+  // pre-existing row still reads as the WhatsApp row it always was.
+  channel String @default("whatsapp") @db.VarChar(10)
+
+  // Which provider actually sent (or will send) this row — "meta" for every
+  // row enqueued by this pass; kept so a historical non-Meta row (none exist
+  // today) would still read as what it actually was, never silently relabeled.
+  provider String @default("meta") @db.VarChar(20)
+
+  templateId      Int?
+  templateVersion Int?
+  variablesJson   Json
+
+  // "{tenantId}:{event}:{documentId}:{recipientPhone}" (+ a duplicate-window
+  // bucket suffix) — the actual duplicate-prevention mechanism; a repeat
+  // enqueue attempt for the same key is a silent no-op, not an error.
+  idempotencyKey String @unique @db.VarChar(191)
+
+  status        String    @default("Pending") @db.VarChar(20) // Pending | Processing | Submitted | Sent | Delivered | Read | Failed | RetryScheduled | Cancelled
+  attempts      Int       @default(0)
+  maxAttempts   Int       @default(5)
+  nextAttemptAt DateTime?
+
+  providerMessageId String?   @db.VarChar(100)
+  lastError         String?   @db.VarChar(500)
+  submittedAt       DateTime?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+
+  createdBy Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, status, nextAttemptAt])
+  @@index([tenantId, documentType, documentId])
+  @@index([providerMessageId])
+  @@map("notification_outbox")
+}
+
+/// Audit/replay-protection log of every inbound provider webhook call —
+/// logged BEFORE signature verification is even checked, so a rejected/
+/// forged call is still visible for investigation. tenantId is nullable
+/// because it's only known once the payload is parsed and correlated to an
+/// outbox row by providerMessageId.
+model NotificationWebhookEvent {
+  id                Int       @id @default(autoincrement())
+  tenantId          Int?
+  tenant            Tenant?   @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  provider          String    @db.VarChar(20)
+  providerMessageId String?   @db.VarChar(100)
+  eventType         String?   @db.VarChar(40)
+  rawPayloadJson    Json
+  signatureValid    Boolean   @default(false)
+  processedAt       DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@index([providerMessageId])
+  @@map("notification_webhook_events")
+}
+
+/// Twilio Programmable SMS configuration — the SMS counterpart of
+/// WhatsAppConfiguration. Simpler: no Meta-equivalent indexed columns are
+/// needed because the Twilio SMS status webhook (shared with the WhatsApp-
+/// via-Twilio one — see src/app/api/notifications/webhook/twilio/route.ts)
+/// also correlates purely by MessageSid, never by a phone-number-id lookup.
+/// `config` shape (informational only):
+///   { twilioAccountSid, twilioAuthTokenEncrypted, twilioAuthTokenLast4,
+///     senderNumber, dltEntityId, defaultCountryCode, ownerNotifyNumber,
+///     environment, enabled, lastConnectionCheckAt, lastConnectionOk,
+///     lastConnectionDetail, lastWebhookEventAt }
+model SmsConfiguration {
+  id         Int    @id @default(autoincrement())
+  tenantId   Int
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  businessId Int?
+  branchId   Int?
+
+  config Json
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, businessId, branchId])
+  @@map("sms_configurations")
+}
+
+/// An SMS message template — the SMS counterpart of WhatsAppTemplate, minus
+/// the WhatsApp-only fields (no header/footer/buttons, no Meta template
+/// name/category). dltTemplateId/senderId are self-attested record-keeping
+/// fields for India's DLT (telecom regulator) scheme — this app cannot
+/// register or verify DLT compliance itself (see events.ts); approvalStatus
+/// is the same manual self-attestation gate already used for Twilio
+/// WhatsApp Content Templates.
+model SmsTemplate {
+  id         Int    @id @default(autoincrement())
+  tenantId   Int
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  businessId Int?
+
+  code     String @db.VarChar(60)
+  name     String @db.VarChar(150)
+  module   String @db.VarChar(30)
+  event    String @db.VarChar(60)
+  language String @default("en") @db.VarChar(10)
+
+  bodyText      String @db.Text
+  // Ordered [{ index: 1, label: "Buyer Name", sourceField: "customerName" }, ...]
+  variablesJson Json
+
+  dltTemplateId  String? @db.VarChar(40) // DLT-registered Template ID (telecom portal) — must match bodyText content exactly
+  senderId       String? @db.VarChar(20) // DLT-approved Sender ID (6-char alphanumeric header), e.g. "ONEPOS"
+  approvalStatus String  @default("Draft") @db.VarChar(16) // Draft | Pending | Approved | Rejected | Paused | Disabled
+  rejectionReason String? @db.VarChar(300)
+  version        Int     @default(1)
+  active         Boolean @default(true)
+
+  createdBy Int?
+  updatedBy Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  rules NotificationRule[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, module, event])
+  @@map("sms_templates")
+}
+
+/// A browser/device's Web Push subscription (PWA Phase 1) — one row per
+/// (browser × device) a user has granted notification permission on and
+/// registered via the service worker (src/components/push/
+/// PushRegistration.tsx). `endpoint` is globally unique (it's the push
+/// service URL the browser vendor assigned that registration); `p256dh`/
+/// `authKey` are the subscription's own encryption keys, both required by
+/// the Web Push protocol to encrypt a payload to this specific
+/// registration — see src/lib/push/webpush.ts. A 404/410 response when
+/// sending means the browser revoked/expired it; that row is deleted, not
+/// just disabled, since there's nothing to resubscribe without the user
+/// opting back in. Deliberately NOT wired into NotificationRule/
+/// NotificationOutbox yet (Phase 2) — Phase 1 only proves subscribe → test
+/// push → tap → view detail works end to end.
+model PushSubscription {
+  id       Int    @id @default(autoincrement())
+  tenantId Int
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId   Int
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  endpoint  String  @unique @db.VarChar(500)
+  p256dh    String  @db.VarChar(255)
+  authKey   String  @db.VarChar(100)
+  userAgent String? @db.VarChar(300)
+
+  enabled    Boolean   @default(true)
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([tenantId, userId])
+  @@map("push_subscriptions")
 }
 
 /// Dispatch & Sales Accounting engine configuration — when Customer

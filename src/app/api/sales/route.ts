@@ -6,6 +6,7 @@ import { getActiveScope, scopeData, scopeWhere } from "@/lib/auth/scope";
 import { requirePermission } from "@/lib/auth/guard";
 import { writeAudit } from "@/lib/audit/log";
 import { prepareSale, createSaleTx } from "@/lib/sales/createSale";
+import { enqueueNotificationEvent } from "@/lib/whatsapp/events";
 import { stampTerminal } from "@/lib/pos/terminalContext";
 import { requireTerminalForTxn, terminalListWhere } from "@/lib/pos/terminalGuard";
 import { SaleCreateSchema, type SaleRow, type SaleListStats } from "@/lib/contracts/sale";
@@ -74,6 +75,16 @@ export async function POST(req: Request) {
       summary: `Sale ${result.invoiceNo} — ${prepared.total.toFixed(2)} (${prepared.paymentStatus})`,
       meta: { invoiceNo: result.invoiceNo, total: prepared.total, amountPaid: prepared.amountPaid, paymentStatus: prepared.paymentStatus, paymentMode: prepared.paymentMode, itemCount: prepared.itemCount, customerId: prepared.customerId },
       businessId: seg.businessId ?? null, branchId: seg.branchId ?? null, ip: requestMeta(req).ip,
+    });
+    const outstanding = Math.max(0, prepared.total - prepared.amountPaid);
+    void enqueueNotificationEvent({
+      event: "sales_invoice_posted", module: "Sales", documentType: "Sale", documentId: result.id, documentNo: result.invoiceNo,
+      scope: { tenantId: user.tenantId, businessId: seg.businessId ?? null, branchId: seg.branchId ?? null },
+      customerId: prepared.customerId ?? null, createdBy: user.id,
+      fields: {
+        customerName: prepared.customerName || "Customer", invoiceNo: result.invoiceNo, documentDate: new Date().toISOString().slice(0, 10),
+        total: prepared.total.toFixed(2), outstanding: outstanding.toFixed(2), dueDate: "",
+      },
     });
     return NextResponse.json({ ok: true, message: "Sale completed.", id: result.id, invoiceNo: result.invoiceNo, changeDue: result.changeDue }, { status: 201 });
   } catch (err) {

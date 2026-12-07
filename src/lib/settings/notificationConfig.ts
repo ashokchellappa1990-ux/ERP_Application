@@ -59,7 +59,7 @@ export const DEFAULT_NOTIFICATION_CONFIG: NotificationConfigData = {
   whatsapp: {
     enabled: false,
     fields: {
-      provider: "gupshup", // gupshup | twilio | wati | meta
+      provider: "meta", // meta | twilio | wati
       businessNumber: "",
       wabaId: "",
       apiKey: "",
@@ -104,7 +104,7 @@ export const CHANNEL_FIELDS: Record<keyof NotificationConfigData, { key: string;
     { key: "apiKey", label: "API Key", type: "password", placeholder: "••••••••" },
   ],
   whatsapp: [
-    { key: "provider", label: "Provider", options: [{ value: "gupshup", label: "Gupshup" }, { value: "twilio", label: "Twilio" }, { value: "wati", label: "WATI" }, { value: "meta", label: "Meta Cloud API" }] },
+    { key: "provider", label: "Provider", options: [{ value: "meta", label: "Meta WhatsApp Cloud API" }, { value: "twilio", label: "Twilio" }, { value: "wati", label: "WATI" }] },
     { key: "businessNumber", label: "Business Number", placeholder: "+91 90000 00000" },
     { key: "wabaId", label: "WABA ID", placeholder: "WhatsApp Business Account ID" },
     { key: "apiKey", label: "API Key", type: "password", placeholder: "••••••••" },

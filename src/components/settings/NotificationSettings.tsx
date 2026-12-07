@@ -10,6 +10,8 @@ import {
   NOTIFICATION_EVENTS, type NotificationConfigData,
 } from "@/lib/settings/notificationConfig";
 import { cn } from "@/lib/cn";
+import { WhatsAppIntegrationPanel } from "@/components/settings/WhatsAppIntegrationPanel";
+import { SmsIntegrationPanel } from "@/components/settings/SmsIntegrationPanel";
 
 type ChannelKey = keyof NotificationConfigData;
 const CHANNELS: { key: ChannelKey; icon: typeof Mail }[] = [
@@ -43,7 +45,7 @@ export function NotificationSettings() {
           <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground"><Bell className="h-5 w-5 text-primary" /> Notification Settings</h1>
           <p className="mt-0.5 text-sm text-muted">Configure how customers &amp; staff are notified — E-Mail, Message (SMS) and App (Push).</p>
         </div>
-        <Button size="md" onClick={save}><CheckCircle2 className="h-4 w-4" /> Save Settings</Button>
+        {active !== "whatsapp" && active !== "sms" && <Button size="md" onClick={save}><CheckCircle2 className="h-4 w-4" /> Save Settings</Button>}
       </div>
 
       {/* channel tabs */}
@@ -63,6 +65,16 @@ export function NotificationSettings() {
         })}
       </div>
 
+      {active === "whatsapp" ? (
+        // WhatsApp and SMS are both DB-backed (tenant/business/branch-
+        // scoped, a real provider adapter, real templates/rules) —
+        // everything else on this page still reads/writes the original
+        // in-memory notificationConfig.ts singleton, unchanged.
+        <WhatsAppIntegrationPanel />
+      ) : active === "sms" ? (
+        <SmsIntegrationPanel />
+      ) : (
+      <>
       {/* channel enable */}
       <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border bg-card p-5 shadow-sm">
         <span><span className="block text-sm font-semibold text-foreground">Enable {CHANNEL_META[active].label}</span><span className="text-2xs text-muted">{CHANNEL_META[active].desc}</span></span>
@@ -102,6 +114,8 @@ export function NotificationSettings() {
       </div>
 
       <p className="rounded-lg bg-info-subtle p-3 text-xs text-info">Senders read these toggles — a business event fires on a channel only when both the channel and that event are enabled here.</p>
+      </>
+      )}
 
       {saved && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">

@@ -3,6 +3,7 @@ import { SessionProvider } from "@/components/auth/SessionProvider";
 import { ScopeProvider } from "@/components/scope/ScopeProvider";
 import { GeneralConfigLoader } from "@/components/settings/GeneralConfigProvider";
 import { DocumentFieldsConfigLoader } from "@/components/settings/DocumentFieldsConfigLoader";
+import { ServiceWorkerRegistrar } from "@/components/push/ServiceWorkerRegistrar";
 
 /**
  * Layout for all authenticated console routes. Wraps pages in the session
@@ -25,6 +26,7 @@ export default function ConsoleLayout({
       <ScopeProvider>
         <GeneralConfigLoader />
         <DocumentFieldsConfigLoader />
+        <ServiceWorkerRegistrar />
         <AppShell>{children}</AppShell>
       </ScopeProvider>
     </SessionProvider>

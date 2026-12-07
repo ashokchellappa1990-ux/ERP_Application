@@ -16,6 +16,15 @@ const nextConfig = {
   experimental: {
     serverComponentsExternalPackages: ["@prisma/client", "@prisma/adapter-mariadb", "mariadb", "pdf-parse", "pdfjs-dist"],
   },
+  // A service worker must never be cached aggressively, or an update to
+  // public/sw.js (push/notificationclick logic) never reaches an already-
+  // installed PWA — the browser only re-checks for a new worker file when
+  // this response isn't served stale from cache.
+  async headers() {
+    return [
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
+    ];
+  },
 };
 
 export default nextConfig;

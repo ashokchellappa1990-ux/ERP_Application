@@ -8,6 +8,7 @@ import { writeAudit } from "@/lib/audit/log";
 import { stampTerminal, getActiveTerminalContext } from "@/lib/pos/terminalContext";
 import { getPurchaseInvoiceConfig } from "@/lib/purchase/purchaseInvoiceConfig";
 import { buildInvoiceFromGrns, buildDirectInvoice, postPurchaseInvoiceTx, type GrnWithLines } from "@/lib/purchase/createPurchaseInvoice";
+import { enqueueNotificationEvent } from "@/lib/whatsapp/events";
 import { PurchaseInvoiceCreateSchema, type PurchaseInvoiceRow } from "@/lib/contracts/purchaseInvoice";
 
 const PERM = "purchase.invoice";
@@ -111,6 +112,20 @@ export async function POST(req: Request) {
       meta: { invoiceNo: result.invoiceNo, invoiceType: built.invoiceType, supplier: built.supplier, grnIds: body.grnIds, netPayable: built.netPayable, status: result.status },
       businessId: seg.businessId ?? null, branchId: seg.branchId ?? null, ip: requestMeta(req).ip,
     });
+    // Only an actual "Posted" bill is the acceptance-critical event — a
+    // "Pending Approval" save isn't a posted purchase bill yet (see
+    // postExistingPurchaseInvoiceTx below for the approval-driven posting).
+    if (result.status === "Posted") {
+      void enqueueNotificationEvent({
+        event: "purchase_bill_posted", module: "Purchase", documentType: "PurchaseInvoice", documentId: result.id, documentNo: result.invoiceNo,
+        scope: { tenantId: user.tenantId, businessId: seg.businessId ?? null, branchId: seg.branchId ?? null },
+        supplierId: body.supplierId ?? null, createdBy: user.id,
+        fields: {
+          supplierName: built.supplier || "Supplier", invoiceNo: result.invoiceNo, documentDate: new Date().toISOString().slice(0, 10),
+          total: built.netPayable.toFixed(2), outstanding: built.netPayable.toFixed(2), dueDate: built.dueDate ?? "",
+        },
+      });
+    }
     return NextResponse.json({ ok: true, message: result.status === "Pending Approval" ? "Invoice saved — pending approval." : "Purchase invoice recorded.", ...result }, { status: 201 });
   } catch (err) {
     console.error("[purchase-invoice] create error", err);

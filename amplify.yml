@@ -15,7 +15,7 @@ frontend:
         # bundles them into the build output, which Next.js's server runtime
         # loads again at cold start — the standard workaround for this Amplify
         # Hosting + Next.js SSR gap.
-        - env | grep -E '^(DB_SERVER|DB_PORT|DB_NAME|DB_USER|DB_PASSWORD)=' >> .env.production
+        - env | grep -E '^(DB_SERVER|DB_PORT|DB_NAME|DB_USER|DB_PASSWORD|WHATSAPP_CREDENTIALS_KEY|WHATSAPP_OUTBOX_KEY|META_WHATSAPP_GRAPH_API_VERSION|META_WHATSAPP_APP_ID|META_WHATSAPP_APP_SECRET|META_WHATSAPP_WEBHOOK_VERIFY_TOKEN|APP_PUBLIC_URL|VAPID_PUBLIC_KEY|VAPID_PRIVATE_KEY|VAPID_SUBJECT|NEXT_PUBLIC_VAPID_PUBLIC_KEY)=' >> .env.production
         - npm run build
   artifacts:
     baseDirectory: .next
