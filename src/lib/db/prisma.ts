@@ -25,19 +25,26 @@ const adapter = new PrismaMariaDb({
   // well under the RDS ceiling. Local dev is a single long-lived process (one
   // pool, never multiplied across lambdas), so it can afford to stay higher.
   // idleTimeout: how long an unused pooled connection stays open.
-  // Production (Amplify/Lambda SSR): kept short — a frozen Lambda container
-  // can't proactively close or refresh its own connections, and many
-  // concurrent containers each holding connections open would risk
-  // exhausting RDS's connection ceiling (same reasoning as connectionLimit
-  // above). Local dev is a single long-lived process, so a short idleTimeout
-  // there is pure cost with no corresponding benefit: every pause longer than
-  // the timeout between clicks forces the next request to pay a fresh
+  // Production (Amplify/Lambda SSR): a warm Lambda container keeps running
+  // this same module (and its pool) between invocations — but it was
+  // previously set to 15s here, which is SHORTER than a human's normal pause
+  // between clicks while filling a form. That meant almost every real click
+  // found its pooled connection already closed and paid a fresh
   // TCP+TLS+MySQL-auth handshake (measured up to ~2.6s to this RDS instance)
-  // instead of reusing a warm connection — directly adding to perceived
-  // page/submit latency. 10 minutes keeps dev connections warm through normal
-  // UI pauses while still releasing them once a user has gone away.
+  // even on an otherwise-warm container — reported as "every single click is
+  // slow in production, not just the first one," which this directly
+  // explains. It was also shorter than keepAliveDelay below (30s), so the
+  // keep-alive probes never got a chance to fire before the pool had already
+  // torn the connection down, making that protection a no-op in production.
+  // 60s comfortably covers realistic click-to-click gaps while still keeping
+  // total held-open connections (5 × however many concurrent Lambda
+  // containers) well under the RDS ceiling for the traffic this app
+  // currently sees. For heavier concurrent production load later, the
+  // correct fix is RDS Proxy (a managed connection pooler built for exactly
+  // this Lambda-churn problem) rather than pushing this value up further.
+  // Local dev is a single long-lived process, so it can stay even longer.
   connectionLimit: process.env.NODE_ENV === "production" ? 5 : 10,
-  idleTimeout: process.env.NODE_ENV === "production" ? 15 : 600,
+  idleTimeout: process.env.NODE_ENV === "production" ? 60 : 600,
   // Enables TCP keep-alive on pooled connections (idle ones start sending
   // probes after this many ms of silence). Without this, a VPN/router's NAT
   // table can silently drop an idle connection well before idleTimeout above
