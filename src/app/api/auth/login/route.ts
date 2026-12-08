@@ -59,13 +59,15 @@ export async function POST(req: Request) {
       );
     }
 
-    // Success — open a session, record last login, audit it.
-    const { token } = await createSession(user.id, { ip, userAgent, remember });
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { lastLoginAt: new Date(), lastLoginIp: ip },
-    });
-    await logActivity({ userId: user.id, email: user.email, action: "login", status: "success", ip, userAgent });
+    // Success — open a session, record last login, audit it. These three writes
+    // are independent of each other (none reads what another just wrote), so they
+    // fire concurrently instead of one-at-a-time — against a remote DB, each
+    // round trip measured ~200-270ms, and this was 3 of them back to back.
+    const [{ token }] = await Promise.all([
+      createSession(user.id, { ip, userAgent, remember }),
+      prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), lastLoginIp: ip } }),
+      logActivity({ userId: user.id, email: user.email, action: "login", status: "success", ip, userAgent }),
+    ]);
 
     const res = NextResponse.json({
       ok: true,

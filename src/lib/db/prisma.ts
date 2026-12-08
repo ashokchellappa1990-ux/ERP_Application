@@ -38,6 +38,13 @@ const adapter = new PrismaMariaDb({
   // UI pauses while still releasing them once a user has gone away.
   connectionLimit: process.env.NODE_ENV === "production" ? 5 : 10,
   idleTimeout: process.env.NODE_ENV === "production" ? 15 : 600,
+  // Enables TCP keep-alive on pooled connections (idle ones start sending
+  // probes after this many ms of silence). Without this, a VPN/router's NAT
+  // table can silently drop an idle connection well before idleTimeout above
+  // ever fires — Prisma's pool still thinks it's healthy, so the next query
+  // pays the cost of discovering it's dead before opening a fresh one. The
+  // periodic probes keep the NAT mapping alive so that never happens.
+  keepAliveDelay: 30_000,
   allowPublicKeyRetrieval: true,
 });
 

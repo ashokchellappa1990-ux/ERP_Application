@@ -52,8 +52,18 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ ok: false, message: parsed.error.issues[0]?.message ?? "Invalid weighment." }, { status: 422 });
   const input = parsed.data;
 
-  const sw = scopeWhere(await getActiveScope(user), { branch: true });
-  const entry = await prisma.vehicleGateEntry.findFirst({ where: { ...sw, id: input.gateEntryId, deletedAt: null } });
+  // `existing` is independent of `entry` (only needs gateEntryId/tenantId),
+  // so it fires alongside the entry lookup instead of waiting for it first —
+  // same priority of error checks as before, just 1 round trip instead of 2.
+  const [entry, existing] = await Promise.all([
+    (async () => {
+      const sw = scopeWhere(await getActiveScope(user), { branch: true });
+      return prisma.vehicleGateEntry.findFirst({ where: { ...sw, id: input.gateEntryId, deletedAt: null } });
+    })(),
+    // No DB-level unique constraint on gateEntryId — enforce "one first
+    // weighment per gate entry" here so a vehicle can't be weighed-in twice.
+    prisma.preLoadingWeighment.findFirst({ where: { gateEntryId: input.gateEntryId, tenantId: user.tenantId }, select: { id: true } }),
+  ]);
   if (!entry) return NextResponse.json({ ok: false, message: "Gate entry not found." }, { status: 404 });
   if (entry.status === "Exited") return NextResponse.json({ ok: false, message: "This vehicle has already exited." }, { status: 422 });
 
@@ -66,21 +76,21 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, message: "Enter a valid tare (empty vehicle) weight." }, { status: 422 });
   }
 
-  // No DB-level unique constraint on gateEntryId — enforce "one first
-  // weighment per gate entry" here so a vehicle can't be weighed-in twice.
-  const existing = await prisma.preLoadingWeighment.findFirst({ where: { gateEntryId: input.gateEntryId, tenantId: user.tenantId }, select: { id: true } });
   if (existing) return NextResponse.json({ ok: false, message: "A first weighment already exists for this gate entry." }, { status: 422 });
 
   // Purchase-only GRN-prefill details, validated against this tenant's masters.
   let product: { id: number; name: string; sku: string | null; uom: string | null } | null = null;
   let areaId: number | null = null;
   if (isPurchase) {
+    const [p, area] = await Promise.all([
+      input.productId ? prisma.product.findFirst({ where: { id: input.productId, tenantId: user.tenantId }, select: { id: true, name: true, sku: true, baseUom: true } }) : Promise.resolve(null),
+      input.areaId ? prisma.area.findFirst({ where: { id: input.areaId, tenantId: user.tenantId }, select: { id: true } }) : Promise.resolve(null),
+    ]);
     if (input.productId) {
-      const p = await prisma.product.findFirst({ where: { id: input.productId, tenantId: user.tenantId }, select: { id: true, name: true, sku: true, baseUom: true } });
       if (!p) return NextResponse.json({ ok: false, message: "Selected product was not found in your catalog." }, { status: 422 });
       product = { id: p.id, name: p.name, sku: p.sku ?? null, uom: p.baseUom ?? null };
     }
-    if (input.areaId) areaId = (await prisma.area.findFirst({ where: { id: input.areaId, tenantId: user.tenantId }, select: { id: true } }))?.id ?? null;
+    areaId = area?.id ?? null;
   }
 
   // Completing the first weighment is the vehicle's cue to move inside —

@@ -73,14 +73,20 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ ok: false, message: parsed.error.issues[0]?.message ?? "Invalid weighment." }, { status: 422 });
   const input = parsed.data;
 
-  const sw = scopeWhere(await getActiveScope(user), { branch: true });
-  const entry = await prisma.vehicleGateEntry.findFirst({ where: { ...sw, id: input.gateEntryId, deletedAt: null } });
+  // `existing` and `preWeighment` are both independent of `entry` (only need
+  // gateEntryId/tenantId) — all 3 fire together instead of one after another,
+  // same priority of checks as before, just 1 round trip instead of 3.
+  const [entry, existing, preWeighment] = await Promise.all([
+    (async () => {
+      const sw = scopeWhere(await getActiveScope(user), { branch: true });
+      return prisma.vehicleGateEntry.findFirst({ where: { ...sw, id: input.gateEntryId, deletedAt: null } });
+    })(),
+    prisma.postLoadingWeighment.findFirst({ where: { gateEntryId: input.gateEntryId }, select: { id: true } }),
+    prisma.preLoadingWeighment.findFirst({ where: { gateEntryId: input.gateEntryId, tenantId: user.tenantId } }),
+  ]);
   if (!entry) return NextResponse.json({ ok: false, message: "Gate entry not found." }, { status: 404 });
 
-  const existing = await prisma.postLoadingWeighment.findFirst({ where: { gateEntryId: input.gateEntryId }, select: { id: true } });
   if (existing) return NextResponse.json({ ok: false, message: "A second weighment already exists for this gate entry." }, { status: 422 });
-
-  const preWeighment = await prisma.preLoadingWeighment.findFirst({ where: { gateEntryId: input.gateEntryId, tenantId: user.tenantId } });
 
   if (weighmentTypeOf(entry.entryType) === "Purchase") return postPurchase(req, user, entry, preWeighment, input);
 

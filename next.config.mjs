@@ -16,6 +16,14 @@ const nextConfig = {
   experimental: {
     serverComponentsExternalPackages: ["@prisma/client", "@prisma/adapter-mariadb", "mariadb", "pdf-parse", "pdfjs-dist"],
   },
+  // Dev server only (no-op in production/`next build`). Next's default dev
+  // compiler disposes a page's compiled bundle after just 60 seconds of no
+  // activity — so coming back after being idle for a few minutes meant EVERY
+  // page paid its first-visit compile cost again, not just the one you
+  // clicked. Keeping pages compiled for an hour (and more of them buffered at
+  // once) means a normal work session never hits this, while still letting
+  // Next release memory for pages genuinely abandoned for the day.
+  onDemandEntries: { maxInactiveAge: 60 * 60 * 1000, pagesBufferLength: 10 },
   // A service worker must never be cached aggressively, or an update to
   // public/sw.js (push/notificationclick logic) never reaches an already-
   // installed PWA — the browser only re-checks for a new worker file when

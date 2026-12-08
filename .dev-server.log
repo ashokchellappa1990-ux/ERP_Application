@@ -1,0 +1,354 @@
+
+> one-erp-pos@0.1.0 dev
+> next dev
+
+  ▲ Next.js 14.2.35
+  - Local:        http://localhost:3000
+  - Environments: .env
+
+ ✓ Starting...
+ ✓ Ready in 2.3s
+ ○ Compiling /api/health/db ...
+ ✓ Compiled /api/health/db in 833ms (60 modules)
+ GET /api/health/db 200 in 2677ms
+ GET /api/health/db 200 in 201ms
+ ○ Compiling /api/notifications/mine ...
+ ✓ Compiled /api/notifications/mine in 537ms (73 modules)
+ GET /api/notifications/mine 200 in 1151ms
+ GET /api/notifications/mine 200 in 651ms
+ GET /api/notifications/mine 200 in 345ms
+ GET /api/notifications/mine 200 in 401ms
+ ○ Compiling /sales/from-dc ...
+ ✓ Compiled /warehouse/transfer/load-dispatch in 18.4s (935 modules)
+ GET /api/notifications/mine 200 in 18800ms
+ GET /warehouse/transfer/load-dispatch 200 in 9914ms
+ ○ Compiling /manifest.webmanifest ...
+ ✓ Compiled /manifest.webmanifest in 845ms (1179 modules)
+ GET /manifest.webmanifest 200 in 1578ms
+ GET /icon.png?66697b1b583e6663 500 in 118ms
+ ○ Compiling /api/settings/document-fields ...
+ ✓ Compiled /api/settings/document-fields in 798ms (669 modules)
+ ✓ Compiled (675 modules)
+ GET /api/website/config 200 in 1743ms
+ GET /api/website/config 200 in 1826ms
+ GET /api/settings/theme 200 in 2057ms
+ GET /api/settings/general 200 in 2023ms
+ GET /api/settings/theme 200 in 2219ms
+ GET /api/settings/document-fields 200 in 2150ms
+ ✓ Compiled /api/auth/me in 477ms (677 modules)
+ ✓ Compiled (680 modules)
+ GET /api/notifications/mine 200 in 1421ms
+ GET /api/system/scope 200 in 1494ms
+ GET /api/system/scope 200 in 299ms
+ GET /api/settings/general 200 in 1485ms
+ GET /api/settings/document-fields 200 in 1792ms
+ ○ Compiling /api/transport/gate-entry ...
+ GET /api/notifications/mine 200 in 1974ms
+ ✓ Compiled /api/transport/gate-entry in 993ms (765 modules)
+ GET /api/auth/me 200 in 2801ms
+ GET /api/auth/me 200 in 1520ms
+ ✓ Compiled /api/company-setup in 413ms (769 modules)
+ GET /api/transport/gate-entry?entryType=Dispatch 200 in 2248ms
+ GET /api/company-setup 200 in 1610ms
+ GET /api/company-setup 200 in 1627ms
+ GET /icon.png?66697b1b583e6663 500 in 84ms
+ GET /manifest.webmanifest 200 in 205ms
+ GET /api/transport/gate-entry?entryType=Dispatch&dcStatus=Generated 200 in 1294ms
+ ○ Compiling /api/transport/gate-entry/[id]/hover-detail ...
+ ✓ Compiled /api/transport/gate-entry/[id]/hover-detail in 1999ms (1387 modules)
+ ✓ Compiled in 0ms (771 modules)
+ GET /icon.png?66697b1b583e6663 500 in 1916ms
+ ✓ Compiled in 1ms (771 modules)
+ ✓ Compiled in 1ms (771 modules)
+ GET /manifest.webmanifest 200 in 2765ms
+ GET /icon.png?66697b1b583e6663 500 in 76ms
+ GET /manifest.webmanifest 200 in 197ms
+ GET /api/transport/gate-entry/133/hover-detail 200 in 4691ms
+ GET /api/transport/gate-entry/133/hover-detail 200 in 4919ms
+ GET /api/transport/gate-entry?entryType=Dispatch 200 in 3249ms
+ GET /icon.png?66697b1b583e6663 500 in 56ms
+ GET /manifest.webmanifest 200 in 131ms
+ GET /api/transport/gate-entry?entryType=Dispatch&dcStatus=Generated 200 in 1120ms
+ GET /icon.png?66697b1b583e6663 500 in 69ms
+ GET /icon.png?66697b1b583e6663 500 in 77ms
+ GET /manifest.webmanifest 200 in 202ms
+ GET /api/transport/gate-entry?entryType=Dispatch 200 in 786ms
+ GET /api/transport/gate-entry/136/hover-detail 200 in 821ms
+ GET /api/transport/gate-entry/136/hover-detail 200 in 877ms
+ GET /api/transport/gate-entry/132/hover-detail 200 in 694ms
+ GET /api/transport/gate-entry/132/hover-detail 200 in 746ms
+ ○ Compiling /warehouse/transfer/load-dispatch/new/direct ...
+ ✓ Compiled /warehouse/transfer/load-dispatch/new/direct in 1915ms (1413 modules)
+ ✓ Compiled /api/settings/dispatch-config in 465ms (796 modules)
+ ✓ Compiled (805 modules)
+ GET /api/system/scope 200 in 2192ms
+ ✓ Compiled /api/transport/gate-entry/[id] in 437ms (807 modules)
+ GET /api/settings/purchase 200 in 2777ms
+ GET /api/system/areas?inventoryStorageType=Finished%20Goods%20Inventory 200 in 2841ms
+ GET /api/transport/masters/transport-company?status=Active 200 in 2848ms
+ GET /api/settings/dispatch-config 200 in 3000ms
+ GET /api/transport/masters/vehicle?status=Active 200 in 4037ms
+ GET /api/settings/purchase 200 in 1372ms
+ GET /api/transport/masters/transport-company?status=Active 200 in 1624ms
+ GET /api/system/scope 200 in 562ms
+ GET /icon.png?66697b1b583e6663 500 in 25ms
+ GET /manifest.webmanifest 200 in 92ms
+ GET /api/transport/masters/vehicle?status=Active 200 in 1781ms
+ GET /api/settings/dispatch-config 200 in 1001ms
+ GET /api/transport/gate-entry/132 200 in 2953ms
+ GET /api/transport/gate-entry/132 200 in 826ms
+ GET /api/system/areas?inventoryStorageType=Finished%20Goods%20Inventory 200 in 2537ms
+ ○ Compiling /api/masters/customers/[id] ...
+ ✓ Compiled /api/masters/customers/[id] in 662ms (811 modules)
+ GET /api/notifications/mine 200 in 4788ms
+ GET /api/masters/customers/27 200 in 2904ms
+ GET /api/masters/customers/27 200 in 3204ms
+ GET /api/transport/gate-entry/132 200 in 819ms
+ GET /api/transport/gate-entry/132 200 in 945ms
+ ○ Compiling /api/transport/post-weighment ...
+ ✓ Compiled /api/transport/post-weighment in 695ms (813 modules)
+ ✓ Compiled (815 modules)
+ GET /api/transport/pre-weighment?gateEntryId=132 200 in 1955ms
+ GET /api/transport/pre-weighment?gateEntryId=132 200 in 2208ms
+ GET /api/transport/post-weighment?gateEntryId=132 200 in 1993ms
+ GET /api/transport/post-weighment?gateEntryId=132 200 in 2238ms
+ ✓ Compiled /api/pos/products in 473ms (818 modules)
+ GET /api/pos/products?q=PURSTON001 200 in 1513ms
+ ○ Compiling /api/settings/accounting-config ...
+ ✓ Compiled /api/discount/action in 548ms (821 modules)
+ ✓ Compiled (830 modules)
+ GET /api/pos/products?q=PURSTON001 200 in 3127ms
+ GET /api/finance/banks 200 in 1871ms
+ GET /api/finance/banks 200 in 1881ms
+ GET /api/settings/accounting-config 200 in 1890ms
+ GET /api/settings/accounting-config 200 in 1918ms
+ POST /api/discount/action 200 in 1582ms
+ POST /api/discount/action 200 in 1007ms
+ ○ Compiling /transport/gate-entry ...
+ ✓ Compiled /transport/gate-entry in 1525ms (1470 modules)
+ GET /icon.png?66697b1b583e6663 500 in 72ms
+ GET /manifest.webmanifest 200 in 163ms
+ GET /api/transport/gate-entry?entryType=Dispatch&fromDate=2026-12-08&toDate=2026-12-08 200 in 1462ms
+ GET /api/notifications/mine 200 in 282ms
+ ○ Compiling /transport/pre-weighment ...
+ ✓ Compiled /transport/pre-weighment in 2.2s (1474 modules)
+ GET /icon.png?66697b1b583e6663 500 in 78ms
+ GET /manifest.webmanifest 200 in 165ms
+ ○ Compiling /api/transport/weighment-queue ...
+ ✓ Compiled /api/transport/weighment-queue in 682ms (847 modules)
+ GET /api/transport/weighment-queue?stage=first&type=Sales&tab=pending&page=1&pageSize=25 200 in 1854ms
+ ○ Compiling /transport/post-weighment ...
+ ✓ Compiled /transport/post-weighment in 1195ms (1478 modules)
+ GET /icon.png?66697b1b583e6663 500 in 58ms
+ GET /manifest.webmanifest 200 in 102ms
+ GET /api/transport/weighment-queue?stage=second&type=Sales&tab=pending&page=1&pageSize=25 200 in 989ms
+ GET /api/notifications/mine 200 in 374ms
+ GET /api/notifications/mine 200 in 285ms
+ GET /api/notifications/mine 200 in 430ms
+ GET /api/notifications/mine 200 in 394ms
+ GET /api/notifications/mine 200 in 630ms
+ ✓ Compiled in 3s (1493 modules)
+ GET /api/notifications/mine 200 in 394ms
+ ✓ Compiled in 4.7s (1493 modules)
+ GET /api/notifications/mine 200 in 483ms
+ GET /api/notifications/mine 200 in 409ms
+ GET /api/notifications/mine 200 in 676ms
+ GET /api/notifications/mine 200 in 385ms
+ GET /api/notifications/mine 200 in 438ms
+ GET /api/notifications/mine 200 in 754ms
+ GET /api/notifications/mine 200 in 851ms
+ GET /api/notifications/mine 200 in 371ms
+ GET /api/notifications/mine 200 in 335ms
+ GET /api/notifications/mine 200 in 467ms
+ GET /api/notifications/mine 200 in 853ms
+ GET /transport/post-weighment 200 in 1274ms
+ GET /manifest.webmanifest 200 in 144ms
+ GET /api/website/config 200 in 517ms
+ GET /api/website/config 200 in 837ms
+ GET /api/settings/theme 200 in 923ms
+ GET /api/settings/theme 200 in 967ms
+ GET /api/settings/general 200 in 947ms
+ GET /api/system/scope 200 in 318ms
+ GET /api/settings/document-fields 200 in 1251ms
+ GET /api/settings/general 200 in 450ms
+ GET /api/settings/document-fields 200 in 493ms
+ GET /api/notifications/mine 200 in 1002ms
+ GET /icon.png?66697b1b583e6663 500 in 101ms
+ GET /api/notifications/mine 200 in 432ms
+ GET /api/system/scope 200 in 356ms
+ GET /api/auth/me 200 in 866ms
+ GET /api/transport/weighment-queue?stage=second&type=Sales&tab=pending&page=1&pageSize=25 200 in 381ms
+ GET /api/auth/me 200 in 789ms
+ GET /api/company-setup 200 in 687ms
+ GET /api/company-setup 200 in 539ms
+ GET /icon.png?66697b1b583e6663 500 in 82ms
+ GET /manifest.webmanifest 200 in 184ms
+ GET /api/transport/gate-entry?entryType=Dispatch 200 in 596ms
+ GET /api/transport/gate-entry/136/hover-detail 200 in 606ms
+ GET /api/transport/gate-entry/136/hover-detail 200 in 650ms
+ GET /api/transport/gate-entry/132/hover-detail 200 in 510ms
+ GET /api/transport/gate-entry/132/hover-detail 200 in 567ms
+ GET /api/settings/purchase 200 in 593ms
+ GET /api/transport/masters/transport-company?status=Active 200 in 751ms
+ GET /api/system/scope 200 in 776ms
+ GET /api/settings/dispatch-config 200 in 832ms
+ GET /api/system/areas?inventoryStorageType=Finished%20Goods%20Inventory 200 in 1392ms
+ GET /api/transport/masters/vehicle?status=Active 200 in 1457ms
+ GET /api/settings/purchase 200 in 853ms
+ GET /api/transport/gate-entry/132 200 in 1075ms
+ GET /api/system/scope 200 in 263ms
+ GET /icon.png?66697b1b583e6663 500 in 26ms
+ GET /api/transport/masters/transport-company?status=Active 200 in 997ms
+ GET /api/transport/masters/vehicle?status=Active 200 in 562ms
+ GET /api/settings/dispatch-config 200 in 563ms
+ GET /api/system/areas?inventoryStorageType=Finished%20Goods%20Inventory 200 in 1439ms
+ GET /api/transport/post-weighment?gateEntryId=132 200 in 638ms
+ GET /manifest.webmanifest 200 in 151ms
+ GET /api/transport/pre-weighment?gateEntryId=132 200 in 1171ms
+ GET /api/masters/customers/27 200 in 1450ms
+ GET /api/pos/products?q=PURSTON001 200 in 1152ms
+ GET /api/transport/gate-entry/132 200 in 1974ms
+ GET /api/transport/gate-entry/132 200 in 1919ms
+ GET /api/transport/pre-weighment?gateEntryId=132 200 in 566ms
+ GET /api/transport/post-weighment?gateEntryId=132 200 in 590ms
+ GET /api/masters/customers/27 200 in 693ms
+ GET /api/pos/products?q=PURSTON001 200 in 721ms
+ GET /api/finance/banks 200 in 560ms
+ GET /api/transport/gate-entry/132 200 in 962ms
+ GET /api/settings/accounting-config 200 in 420ms
+ GET /api/finance/banks 200 in 408ms
+ GET /api/settings/accounting-config 200 in 301ms
+ POST /api/discount/action 200 in 447ms
+ POST /api/discount/action 200 in 474ms
+ GET /icon.png?66697b1b583e6663 500 in 108ms
+ GET /manifest.webmanifest 200 in 236ms
+ GET /api/transport/gate-entry?entryType=Dispatch&fromDate=2026-12-08&toDate=2026-12-08 200 in 869ms
+ GET /icon.png?66697b1b583e6663 500 in 95ms
+ GET /manifest.webmanifest 200 in 174ms
+ GET /api/transport/gate-entry?entryType=Dispatch&dcStatus=Generated 200 in 1218ms
+ GET /api/transport/gate-entry/134/hover-detail 200 in 549ms
+ GET /api/transport/gate-entry/133/hover-detail 200 in 512ms
+ GET /api/transport/gate-entry/133/hover-detail 200 in 518ms
+ GET /api/transport/gate-entry/134/hover-detail 200 in 638ms
+ GET /api/notifications/mine 200 in 387ms
+ ○ Compiling /warehouse/transfer/load-dispatch/[id] ...
+ ✓ Compiled /warehouse/transfer/load-dispatch/[id] in 6.2s (1668 modules)
+ GET /api/transport/gate-entry/131/hover-detail 200 in 4361ms
+ GET /api/transport/gate-entry/131/hover-detail 200 in 4373ms
+ ○ Compiling /api/warehouse/load-dispatch/[id] ...
+ GET /api/transport/masters/transport-company?status=Active 200 in 1043ms
+ ✓ Compiled /api/warehouse/load-dispatch/[id] in 1216ms (940 modules)
+ ✓ Compiled (976 modules)
+ GET /api/transport/masters/vehicle?status=Active 200 in 4001ms
+ GET /api/transport/masters/loading-bay?status=Active 200 in 4032ms
+ GET /api/transport/masters/route?status=Active 200 in 4116ms
+ GET /api/settings/dispatch-config 200 in 4258ms
+ GET /api/transport/masters/transport-company?status=Active 200 in 504ms
+ GET /api/transport/masters/vehicle?status=Active 200 in 550ms
+ GET /api/transport/masters/route?status=Active 200 in 487ms
+ GET /api/transport/masters/loading-bay?status=Active 200 in 398ms
+ GET /icon.png?66697b1b583e6663 500 in 58ms
+ GET /api/warehouse/load-dispatch/49 200 in 4824ms
+ GET /api/warehouse/load-dispatch/49 200 in 3652ms
+ GET /api/settings/dispatch-config 200 in 386ms
+ ○ Compiling /api/warehouse/load-dispatch/[id]/transport-cost ...
+ GET /api/notifications/mine 200 in 739ms
+ ✓ Compiled /api/warehouse/load-dispatch/[id]/transport-cost in 780ms (978 modules)
+ GET /manifest.webmanifest 200 in 1709ms
+ GET /api/settings/accounting-config 200 in 2096ms
+ GET /api/transport/post-weighment?gateEntryId=134 200 in 2132ms
+ GET /api/transport/pre-weighment?gateEntryId=134 200 in 2187ms
+ GET /api/settings/accounting-config 200 in 1756ms
+ GET /api/settings/accounting-config 200 in 436ms
+ GET /api/settings/accounting-config 200 in 446ms
+ GET /api/warehouse/load-dispatch/49/transport-cost 200 in 3075ms
+ GET /api/notifications/mine 200 in 639ms
+ GET /api/notifications/mine 200 in 403ms
+ GET /api/notifications/mine 200 in 653ms
+ GET /api/notifications/mine 200 in 372ms
+ GET /api/notifications/mine 200 in 387ms
+ GET /api/notifications/mine 200 in 616ms
+ GET /api/notifications/mine 200 in 731ms
+ GET /api/notifications/mine 200 in 451ms
+ GET /api/notifications/mine 200 in 597ms
+ GET /api/notifications/mine 200 in 417ms
+ GET /api/notifications/mine 200 in 414ms
+ GET /api/notifications/mine 200 in 508ms
+ GET /api/notifications/mine 200 in 709ms
+ GET /api/notifications/mine 200 in 797ms
+ GET /api/notifications/mine 200 in 798ms
+ GET /api/notifications/mine 200 in 440ms
+ GET /api/notifications/mine 200 in 515ms
+ GET /api/notifications/mine 200 in 512ms
+ GET /api/notifications/mine 200 in 572ms
+ GET /api/notifications/mine 200 in 467ms
+ GET /api/notifications/mine 200 in 475ms
+ GET /api/notifications/mine 200 in 528ms
+ GET /api/notifications/mine 200 in 478ms
+ GET /api/notifications/mine 200 in 344ms
+ GET /api/notifications/mine 200 in 317ms
+ GET /api/notifications/mine 200 in 387ms
+ GET /api/notifications/mine 200 in 313ms
+ GET /api/notifications/mine 200 in 288ms
+ GET /api/notifications/mine 200 in 275ms
+ GET /api/notifications/mine 200 in 19670ms
+ GET /api/notifications/mine 200 in 15631ms
+ GET /api/notifications/mine 200 in 6815ms
+ GET /api/notifications/mine 200 in 2024ms
+ GET /api/notifications/mine 200 in 2295ms
+ GET /api/notifications/mine 200 in 442ms
+ GET /api/notifications/mine 200 in 475ms
+ ✓ Compiled in 3.6s (730 modules)
+ ✓ Compiled in 2s (730 modules)
+ GET /api/notifications/mine 200 in 498ms
+ ✓ Compiled in 3s (730 modules)
+ GET /api/notifications/mine 200 in 1288ms
+ GET /api/notifications/mine 200 in 400ms
+ GET /api/notifications/mine 200 in 424ms
+ ○ Compiling /api/notifications/process-outbox ...
+ POST /api/notifications/process-outbox 200 in 11061ms
+ GET /api/notifications/mine 200 in 404ms
+ GET /api/notifications/mine 200 in 433ms
+ GET /api/notifications/mine 200 in 445ms
+ GET /api/notifications/mine 200 in 411ms
+ GET /api/notifications/mine 200 in 308ms
+ GET /api/notifications/mine 200 in 389ms
+ GET /api/notifications/mine 200 in 333ms
+ GET /api/notifications/mine 200 in 383ms
+ GET /api/notifications/mine 200 in 1310ms
+ GET /api/notifications/mine 200 in 557ms
+ GET /api/notifications/mine 200 in 469ms
+ GET /api/notifications/mine 200 in 1468ms
+ GET /api/notifications/mine 200 in 1580ms
+ GET /api/notifications/mine 200 in 797ms
+ GET /api/notifications/mine 200 in 772ms
+ GET /api/notifications/mine 200 in 518ms
+ GET /api/notifications/mine 200 in 501ms
+ GET /api/notifications/mine 200 in 595ms
+ GET /api/notifications/mine 200 in 495ms
+ GET /api/notifications/mine 200 in 838ms
+ GET /api/notifications/mine 200 in 732ms
+ GET /api/notifications/mine 200 in 801ms
+ GET /api/notifications/mine 200 in 847ms
+ GET /api/notifications/mine 200 in 473ms
+ GET /api/notifications/mine 200 in 593ms
+ GET /api/notifications/mine 200 in 515ms
+ GET /api/notifications/mine 200 in 528ms
+ GET /api/notifications/mine 200 in 814ms
+ GET /api/notifications/mine 200 in 822ms
+ GET /api/notifications/mine 200 in 618ms
+ GET /api/notifications/mine 200 in 705ms
+ GET /api/notifications/mine 200 in 447ms
+ GET /api/notifications/mine 200 in 501ms
+ GET /api/notifications/mine 200 in 491ms
+ GET /api/notifications/mine 200 in 482ms
+ GET /api/notifications/mine 200 in 607ms
+ GET /api/notifications/mine 200 in 736ms
+ GET /api/notifications/mine 200 in 487ms
+ GET /api/notifications/mine 200 in 528ms
+ GET /api/notifications/mine 200 in 753ms
+ GET /api/notifications/mine 200 in 879ms
+ GET /api/notifications/mine 200 in 348ms
+ GET /api/notifications/mine 200 in 366ms
+ GET /api/notifications/mine 200 in 1162ms
+ GET /api/notifications/mine 200 in 1178ms

@@ -3,9 +3,9 @@ import { prisma } from "@/lib/db/prisma";
 import { getSessionUser } from "@/lib/auth/session";
 import { getActiveScope, scopeWhere } from "@/lib/auth/scope";
 import { requirePermission } from "@/lib/auth/guard";
-import { settingScope, resolveScoped } from "@/lib/settings/settingScope";
-import { getDispatchConfig } from "@/lib/settings/dispatchConfig";
-import { buildGateEntryNo } from "@/lib/settings/transportConfigDefaults";
+import { settingScope, readLookups, pickScoped } from "@/lib/settings/settingScope";
+import { mergeDispatchConfig } from "@/lib/settings/dispatchConfig";
+import { buildGateEntryNo, type TransportConfigData } from "@/lib/settings/transportConfigDefaults";
 import type { DocumentFieldConfigData } from "@/app/api/settings/document-fields/route";
 
 const PERM = "transport.gate-entry";
@@ -28,10 +28,12 @@ export async function GET() {
   const denied = await requirePermission(user, PERM);
   if (denied) return denied;
 
-  const scope = await getActiveScope(user);
+  const [scope, sc] = await Promise.all([getActiveScope(user), settingScope(user)]);
   const masterWhere = scopeWhere(scope, { branch: true });
+  const ladder = readLookups(sc);
+  const ladderOr = ladder.map((l) => ({ businessId: l.businessId, branchId: l.branchId }));
 
-  const [vehicles, companies, loadingBays, dispatchCfg, docFieldRow, lastGateEntry] = await Promise.all([
+  const [vehicles, companies, loadingBays, dispatchCfgRows, docFieldRows, lastGateEntry] = await Promise.all([
     prisma.vehicleMaster.findMany({
       where: { ...masterWhere, deletedAt: null, status: "Active" }, orderBy: { id: "desc" }, take: 500,
       select: { id: true, vehicleNo: true, vehicleType: true, transportCompanyId: true, ownerType: true },
@@ -44,14 +46,18 @@ export async function GET() {
       where: { ...masterWhere, deletedAt: null, status: "Active" }, orderBy: { id: "desc" }, take: 500,
       select: { id: true, name: true },
     }),
-    getDispatchConfig(user),
-    (async () => {
-      const sc = await settingScope(user);
-      return resolveScoped((where) => prisma.documentFieldConfig.findFirst({ where }), sc);
-    })(),
+    // One query each for Dispatch Configuration / Document Field Settings
+    // (at most 3 rows back, since (tenantId, businessId, branchId) is unique)
+    // instead of resolveScoped's ladder of up to 3 SEQUENTIAL round trips per
+    // setting — this page was paying up to 6 serial DB round trips just to
+    // resolve these two settings, on top of everything else below.
+    prisma.dispatchConfiguration.findMany({ where: { tenantId: sc.tenantId, OR: ladderOr } }),
+    prisma.documentFieldConfig.findMany({ where: { tenantId: sc.tenantId, OR: ladderOr } }),
     prisma.vehicleGateEntry.findFirst({ orderBy: { id: "desc" }, select: { id: true } }),
   ]);
 
+  const dispatchCfg = mergeDispatchConfig(pickScoped(dispatchCfgRows, ladder)?.config as unknown as TransportConfigData | undefined);
+  const docFieldRow = pickScoped(docFieldRows, ladder);
   const docScreens = (docFieldRow?.config as unknown as DocumentFieldConfigData | undefined)?.screens ?? {};
   const nextNo = buildGateEntryNo(dispatchCfg, (lastGateEntry?.id ?? 0) + 1);
 

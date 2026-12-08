@@ -18,7 +18,6 @@ interface GateRow {
   id: number; gateEntryNo: string; vehicleNo: string; status: string; entryType: string;
   customerName: string | null; supplierName: string | null; grossWeight: number | null; grnId: number | null; tareWeight: number | null;
 }
-interface PreRow { id: number; gateEntryId: number; tareWeight: number; grossWeight: number | null }
 
 // Second Weighment — Sales: loaded (gross) weight after loading, tare from the
 // First Weighment. Purchase: empty (tare) weight after unloading, gross from the
@@ -52,34 +51,23 @@ export function PostLoadingWeighmentEditor() {
   const [enableWeighbridgeFetch, setEnableWeighbridgeFetch] = useState(false);
   const wb = useWeighbridgeContext();
 
+  // Everything this page needs on mount (eligible vehicle lists for BOTH
+  // entry types, first-weighment figures, the Purchase Configuration flag)
+  // in ONE round trip — was 5 separate fetches, two of them the full Vehicle
+  // Gate Entry LIST endpoint called once per entry type just to build this
+  // lightweight dropdown. See /api/transport/post-weighment/new-context.
   useEffect(() => {
     (async () => {
-      const j = await fetch("/api/settings/purchase", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
-      if (j.ok && j.config) setEnableWeighbridgeFetch(!!j.config.flags?.enableWeighbridgeFetch);
-    })();
-  }, []);
-
-  useEffect(() => {
-    (async () => {
-      const [pw, geSales, gePurchase, pre] = await Promise.all([
-        fetch("/api/transport/post-weighment", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-        fetch("/api/transport/gate-entry?entryType=Dispatch", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-        fetch("/api/transport/gate-entry?entryType=RawMaterial", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-        fetch("/api/transport/pre-weighment", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-      ]);
-      const postedGateIds = new Set((pw.ok ? pw.rows : []).map((r: { gateEntryId: number }) => r.gateEntryId));
-      const preByGate = new Map<number, PreRow>((pre.ok ? pre.rows as PreRow[] : []).map((p) => [p.gateEntryId, p]));
-
-      // "Completed" too: a "Capture Later" dispatch completes before the loaded truck is weighed.
-      const sales: GateRow[] = (geSales.ok ? geSales.rows : []).filter((g: GateRow) => (g.status === "Loading" || g.status === "Inside Factory" || g.status === "Completed") && preByGate.has(g.id) && !postedGateIds.has(g.id));
-      // Purchase gross may also live only on the gate entry (weighed through the
-      // old "Update Weight" step); skip GRNs whose tare was already captured there.
-      const purchase: GateRow[] = (gePurchase.ok ? gePurchase.rows : []).filter((g: GateRow) => g.status !== "Exited" && !postedGateIds.has(g.id) && !(g.tareWeight && g.tareWeight > 0) && ((preByGate.get(g.id)?.grossWeight ?? g.grossWeight ?? 0) > 0));
+      const j = await fetch("/api/transport/post-weighment/new-context", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
+      if (!j.ok) { setLoading(false); return; }
+      const sales: GateRow[] = j.eligible?.Sales ?? [];
+      const purchase: GateRow[] = j.eligible?.Purchase ?? [];
       setEligibleByType({ Sales: sales, Purchase: purchase });
+      setEnableWeighbridgeFetch(!!j.enableWeighbridgeFetch);
 
       const fw = new Map<number, number>();
-      sales.forEach((g) => fw.set(g.id, preByGate.get(g.id)?.tareWeight ?? 0));
-      purchase.forEach((g) => fw.set(g.id, preByGate.get(g.id)?.grossWeight ?? g.grossWeight ?? 0));
+      for (const [k, v] of Object.entries(j.firstWeight?.Sales ?? {})) fw.set(Number(k), Number(v));
+      for (const [k, v] of Object.entries(j.firstWeight?.Purchase ?? {})) fw.set(Number(k), Number(v));
       setFirstWeight(fw);
 
       const pick = preselectId ? [...sales, ...purchase].find((r) => r.id === Number(preselectId)) : undefined;

@@ -52,11 +52,14 @@ export async function POST(req: Request) {
 
   const scope = await getActiveScope(user);
   const sw = scopeWhere(scope, { branch: true });
-  const entry = await prisma.vehicleGateEntry.findFirst({ where: { ...sw, id: input.gateEntryId, deletedAt: null } });
+  // `already` is independent of `entry` (only needs gateEntryId) — fires
+  // alongside it instead of waiting for it first.
+  const [entry, already] = await Promise.all([
+    prisma.vehicleGateEntry.findFirst({ where: { ...sw, id: input.gateEntryId, deletedAt: null } }),
+    prisma.gateExit.findFirst({ where: { gateEntryId: input.gateEntryId }, select: { id: true } }),
+  ]);
   if (!entry) return NextResponse.json({ ok: false, message: "Gate entry not found." }, { status: 404 });
   if (entry.status === "Exited") return NextResponse.json({ ok: false, message: "This vehicle has already exited." }, { status: 422 });
-
-  const already = await prisma.gateExit.findFirst({ where: { gateEntryId: input.gateEntryId }, select: { id: true } });
   if (already) return NextResponse.json({ ok: false, message: "A gate exit already exists for this gate entry." }, { status: 422 });
 
   // Prerequisite checks driven by Dispatch Configuration flags — these are
@@ -65,16 +68,17 @@ export async function POST(req: Request) {
   // apply to it.
   if (entry.entryType !== "RawMaterial") {
     const cfg = await getDispatchConfig(user);
+    // All 3 prerequisite lookups fire together (each gated on its own flag)
+    // instead of the Loading Confirmation check running separately before the
+    // weighment pair.
+    const [lc, pre, post] = await Promise.all([
+      cfg.flags.requireLoadingConfirmation ? prisma.loadingConfirmation.findFirst({ where: { gateEntryId: input.gateEntryId, tenantId: user.tenantId } }) : Promise.resolve(null),
+      cfg.flags.requireWeighment ? prisma.preLoadingWeighment.findFirst({ where: { gateEntryId: input.gateEntryId, tenantId: user.tenantId } }) : Promise.resolve(null),
+      cfg.flags.requireWeighment ? prisma.postLoadingWeighment.findFirst({ where: { gateEntryId: input.gateEntryId } }) : Promise.resolve(null),
+    ]);
     const missing: string[] = [];
-    if (cfg.flags.requireLoadingConfirmation) {
-      const lc = await prisma.loadingConfirmation.findFirst({ where: { gateEntryId: input.gateEntryId, tenantId: user.tenantId } });
-      if (!lc) missing.push("Loading Confirmation");
-    }
+    if (cfg.flags.requireLoadingConfirmation && !lc) missing.push("Loading Confirmation");
     if (cfg.flags.requireWeighment) {
-      const [pre, post] = await Promise.all([
-        prisma.preLoadingWeighment.findFirst({ where: { gateEntryId: input.gateEntryId, tenantId: user.tenantId } }),
-        prisma.postLoadingWeighment.findFirst({ where: { gateEntryId: input.gateEntryId } }),
-      ]);
       if (!pre) missing.push("First Weighment");
       if (!post) missing.push("Second Weighment");
     }

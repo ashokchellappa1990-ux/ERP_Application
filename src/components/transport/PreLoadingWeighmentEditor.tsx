@@ -88,33 +88,23 @@ export function PreLoadingWeighmentEditor() {
   const [enableWeighbridgeFetch, setEnableWeighbridgeFetch] = useState(false);
   const wb2 = useWeighbridgeContext();
 
+  // Everything this page needs on mount (eligible vehicle lists for BOTH
+  // entry types, weighbridge/company/area masters, the Purchase Configuration
+  // flag) in ONE round trip — was 7 separate fetches, two of them the full
+  // Vehicle Gate Entry LIST endpoint (heavy: joins + stats + GRN/PI/sales
+  // lookups meant for that list screen) called once per entry type just to
+  // build this lightweight dropdown. See /api/transport/pre-weighment/new-context.
   useEffect(() => {
     (async () => {
-      const j = await fetch("/api/settings/purchase", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
-      if (j.ok && j.config) setEnableWeighbridgeFetch(!!j.config.flags?.enableWeighbridgeFetch);
-    })();
-  }, []);
-
-  useEffect(() => {
-    (async () => {
-      const [wt, geSales, gePurchase, wb, co, ar] = await Promise.all([
-        fetch("/api/transport/pre-weighment", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-        fetch("/api/transport/gate-entry?entryType=Dispatch", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-        fetch("/api/transport/gate-entry?entryType=RawMaterial", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-        fetch("/api/transport/masters/weighbridge?status=Active", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-        fetch("/api/transport/masters/transport-company?status=Active", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-        fetch("/api/system/areas", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-      ]);
-      const weighedGateIds = new Set((wt.ok ? wt.rows : []).map((r: { gateEntryId: number }) => r.gateEntryId));
-      const open = (g: GateRow) => (g.status === "Waiting" || g.status === "Inside Factory") && !weighedGateIds.has(g.id);
-      const sales: GateRow[] = (geSales.ok ? geSales.rows : []).filter(open);
-      // A Raw Material entry already weighed through the old gate-entry "Update
-      // Weight" step (grossWeight set) or already turned into a GRN is past this step.
-      const purchase: GateRow[] = (gePurchase.ok ? gePurchase.rows : []).filter((g: GateRow) => open(g) && g.grossWeight == null && !g.grnId);
+      const j = await fetch("/api/transport/pre-weighment/new-context", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
+      if (!j.ok) { setLoading(false); return; }
+      const sales: GateRow[] = j.eligible?.Sales ?? [];
+      const purchase: GateRow[] = j.eligible?.Purchase ?? [];
       setEligibleByType({ Sales: sales, Purchase: purchase });
-      if (wb.ok) setWeighbridges(wb.rows.map((x: { id: number; name: string }) => ({ id: x.id, label: x.name })));
-      if (co.ok) setCompanies(co.rows.map((x: { id: number; name: string }) => ({ id: x.id, label: x.name })));
-      if (ar.ok) setAreas(ar.rows.map((a: { id: number; name: string; code: string }) => ({ id: a.id, name: a.name, code: a.code })));
+      setWeighbridges((j.weighbridges ?? []).map((x: { id: number; label: string }) => ({ id: x.id, label: x.label })));
+      setCompanies((j.companies ?? []).map((x: { id: number; label: string }) => ({ id: x.id, label: x.label })));
+      setAreas((j.areas ?? []).map((a: { id: number; name: string; code: string }) => ({ id: a.id, name: a.name, code: a.code })));
+      setEnableWeighbridgeFetch(!!j.enableWeighbridgeFetch);
 
       // A hand-off link decides the type from the gate entry itself.
       const pre = preselectId ? [...sales, ...purchase].find((r) => r.id === Number(preselectId)) : undefined;

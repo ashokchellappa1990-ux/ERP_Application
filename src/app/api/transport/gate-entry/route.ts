@@ -194,7 +194,15 @@ export async function GET(req: Request) {
   const driverIds = Array.from(new Set(rows.map((r) => r.driverId).filter((v): v is number => !!v)));
   const companyIds = Array.from(new Set(rows.map((r) => r.transportCompanyId).filter((v): v is number => !!v)));
   const gateEntryIds = rows.map((r) => r.id);
-  const [vehicles, drivers, companies, dispatches] = await Promise.all([
+  // The GRN a Raw Material entry spawned, once created — its own status/tare/net
+  // weight/value/invoice-recorded takes over the Raw Material table's GRN-derived columns.
+  const grnIds = Array.from(new Set(rows.map((r) => r.grnId).filter((v): v is number => !!v)));
+  const supplierIds = Array.from(new Set(rows.map((r) => r.supplierId).filter((v): v is number => !!v)));
+  // All 8 of these depend only on `rows` (none on each other), so they fire in
+  // ONE parallel batch instead of each paying its own sequential round trip —
+  // this used to be 1 Promise.all followed by 4 separately-awaited queries
+  // back to back, each ~200-270ms against the remote RDS instance.
+  const [vehicles, drivers, companies, dispatches, secondWeighedRows, loadingEvents, grns, rmSuppliers] = await Promise.all([
     prisma.vehicleMaster.findMany({ where: { id: { in: vehicleIds } }, select: { id: true, vehicleNo: true } }),
     driverIds.length ? prisma.driverMaster.findMany({ where: { id: { in: driverIds } }, select: { id: true, name: true } }) : Promise.resolve([]),
     companyIds.length ? prisma.transportCompany.findMany({ where: { id: { in: companyIds } }, select: { id: true, name: true } }) : Promise.resolve([]),
@@ -203,43 +211,28 @@ export async function GET(req: Request) {
     // Challan Generated→Sales Invoice Posted) takes over the list's displayed
     // status/action for that row instead of the raw physical gate status.
     gateEntryIds.length ? prisma.loadDispatch.findMany({ where: { vehicleGateEntryId: { in: gateEntryIds }, deletedAt: null }, orderBy: { id: "desc" }, select: { id: true, vehicleGateEntryId: true, status: true, totalQty: true, saleId: true, dispatchDate: true, paymentMode: true } }) : Promise.resolve([]),
+    // Second Weighment already recorded? — drives the list's "Second Weighment"
+    // vs "Dispatch" action for an Inside Factory row (existence only, not the
+    // weight itself — the figures are lazily fetched per-row on hover/expand).
+    gateEntryIds.length ? prisma.postLoadingWeighment.findMany({ where: { gateEntryId: { in: gateEntryIds } }, select: { gateEntryId: true } }) : Promise.resolve([]),
+    // Display-only "Loading" / "Loading Completed" overlay from the public QR
+    // Start/Complete Loading page — deliberately NOT the same thing as
+    // r.status (which still only ever moves via the Dispatch/Complete/Exit
+    // buttons below). Purely informational; never gates any action here.
+    gateEntryIds.length ? prisma.vehicleMovementHistory.findMany({ where: { gateEntryId: { in: gateEntryIds }, eventType: { in: ["LoadingStart", "LoadingEnd"] } }, orderBy: { eventAt: "desc" }, select: { gateEntryId: true, eventType: true } }) : Promise.resolve([]),
+    grnIds.length
+      ? prisma.goodsReceiptNote.findMany({ where: { id: { in: grnIds } }, select: { id: true, status: true, tareWeight: true, totalQty: true, totalValue: true, invoiceRecorded: true, purchaseInvoiceId: true } })
+      : Promise.resolve([]),
+    supplierIds.length ? prisma.supplier.findMany({ where: { id: { in: supplierIds } }, select: { id: true, gstin: true } }) : Promise.resolve([]),
   ]);
-  // Second Weighment already recorded? — drives the list's "Second Weighment"
-  // vs "Dispatch" action for an Inside Factory row (existence only, not the
-  // weight itself — the figures are lazily fetched per-row on hover/expand).
-  const secondWeighedIds = gateEntryIds.length
-    ? new Set((await prisma.postLoadingWeighment.findMany({ where: { gateEntryId: { in: gateEntryIds } }, select: { gateEntryId: true } })).map((w) => w.gateEntryId))
-    : new Set<number>();
-  // Display-only "Loading" / "Loading Completed" overlay from the public QR
-  // Start/Complete Loading page — deliberately NOT the same thing as
-  // r.status (which still only ever moves via the Dispatch/Complete/Exit
-  // buttons below). Purely informational; never gates any action here.
-  const loadingEvents = gateEntryIds.length
-    ? await prisma.vehicleMovementHistory.findMany({ where: { gateEntryId: { in: gateEntryIds }, eventType: { in: ["LoadingStart", "LoadingEnd"] } }, orderBy: { eventAt: "desc" }, select: { gateEntryId: true, eventType: true } })
-    : [];
+  const secondWeighedIds = new Set(secondWeighedRows.map((w) => w.gateEntryId));
   const loadingProgressMap = new Map<number, "started" | "completed">();
   for (const e of loadingEvents) {
     // orderBy eventAt desc — the first event seen per gate is its most recent.
     if (e.gateEntryId == null || loadingProgressMap.has(e.gateEntryId)) continue;
     loadingProgressMap.set(e.gateEntryId, e.eventType === "LoadingEnd" ? "completed" : "started");
   }
-  // The GRN a Raw Material entry spawned, once created — its own status/tare/net
-  // weight/value/invoice-recorded takes over the Raw Material table's GRN-derived columns.
-  const grnIds = Array.from(new Set(rows.map((r) => r.grnId).filter((v): v is number => !!v)));
-  const grns = grnIds.length
-    ? await prisma.goodsReceiptNote.findMany({ where: { id: { in: grnIds } }, select: { id: true, status: true, tareWeight: true, totalQty: true, totalValue: true, invoiceRecorded: true, purchaseInvoiceId: true } })
-    : [];
   const grnMap = new Map(grns.map((g) => [g.id, g]));
-  // Once a Purchase Invoice is posted against the GRN, its own supplierInvoiceNo/
-  // supplierRef/poNo/date are the authoritative "Invoice Number"/"Doc Ref Number" —
-  // the GRN's own supplierInvoiceNo may be blank/stale if it wasn't filled in at GRN time.
-  const piIds = Array.from(new Set(grns.map((g) => g.purchaseInvoiceId).filter((v): v is number => !!v)));
-  const pis = piIds.length
-    ? await prisma.purchaseInvoice.findMany({ where: { id: { in: piIds } }, select: { id: true, supplierInvoiceNo: true, supplierInvoiceDate: true, poNo: true, supplierRef: true } })
-    : [];
-  const piMap = new Map(pis.map((p) => [p.id, p]));
-  const supplierIds = Array.from(new Set(rows.map((r) => r.supplierId).filter((v): v is number => !!v)));
-  const rmSuppliers = supplierIds.length ? await prisma.supplier.findMany({ where: { id: { in: supplierIds } }, select: { id: true, gstin: true } }) : [];
   const supplierGstinMap = new Map(rmSuppliers.map((s) => [s.id, s.gstin]));
   const vMap = new Map(vehicles.map((v) => [v.id, v.vehicleNo]));
   const dMap = new Map(drivers.map((d) => [d.id, d.name]));
@@ -251,10 +244,20 @@ export async function GET(req: Request) {
 
   const dispatchIds = dispatches.map((d) => d.id);
   const saleIds = Array.from(new Set(dispatches.map((d) => d.saleId).filter((v): v is number => !!v)));
-  const [itemAgg, sales] = await Promise.all([
+  // Once a Purchase Invoice is posted against the GRN, its own supplierInvoiceNo/
+  // supplierRef/poNo/date are the authoritative "Invoice Number"/"Doc Ref Number" —
+  // the GRN's own supplierInvoiceNo may be blank/stale if it wasn't filled in at GRN time.
+  // piIds depends on `grns` (above), itemAgg/sales depend on `dispatches` (above) —
+  // neither depends on the other, so both fire in the same parallel batch.
+  const piIds = Array.from(new Set(grns.map((g) => g.purchaseInvoiceId).filter((v): v is number => !!v)));
+  const [pis, itemAgg, sales] = await Promise.all([
+    piIds.length
+      ? prisma.purchaseInvoice.findMany({ where: { id: { in: piIds } }, select: { id: true, supplierInvoiceNo: true, supplierInvoiceDate: true, poNo: true, supplierRef: true } })
+      : Promise.resolve([]),
     dispatchIds.length ? prisma.loadDispatchItem.groupBy({ by: ["loadDispatchId"], where: { loadDispatchId: { in: dispatchIds }, deletedAt: null }, _sum: { taxableValue: true, taxAmount: true } }) : Promise.resolve([]),
     saleIds.length ? prisma.sale.findMany({ where: { id: { in: saleIds } }, select: { id: true, invoiceNo: true, paymentStatus: true, paymentMode: true, total: true, amountPaid: true } }) : Promise.resolve([]),
   ]);
+  const piMap = new Map(pis.map((p) => [p.id, p]));
   const totalValueByDispatch = new Map(itemAgg.map((a) => [a.loadDispatchId, Number(a._sum.taxableValue ?? 0) + Number(a._sum.taxAmount ?? 0)]));
   const saleMap = new Map(sales.map((s) => [s.id, s]));
   // Product names + Pre/Post-Loading Weighment are shown on the row's

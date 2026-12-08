@@ -313,52 +313,63 @@ export function DirectLoadDispatchForm() {
         if (!j.ok) return;
         const d = j.data;
         if (d.customerName) { setCustomerName(d.customerName); setCustomerQuery(d.customerName); }
-        if (d.customerId) {
-          setCustomerId(d.customerId);
-          // Resolve the customer's Credit Allowed flag so Payment Collection
-          // defaults correctly (Credit Due vs Full Collection) even though
-          // the gate entry only carries the id, not the full customer record.
-          try {
-            const cj = await fetch(`/api/masters/customers/${d.customerId}`, { cache: "no-store" }).then((r) => r.json());
-            if (cj.ok) setPayCat(cj.customer.creditAllowed ? "credit" : "full");
-          } catch { /* best effort — leaves the neutral "full" default */ }
-        } else if (d.customerName) {
-          // Fallback for gate entries recorded before customerId was captured
-          // on Vehicle Gate Entry — best-effort exact-name match against the
-          // Customer Master so customer-specific discounts can still resolve.
-          try {
-            const cj = await fetch(`/api/masters/customers?q=${encodeURIComponent(d.customerName.trim())}`, { cache: "no-store" }).then((r) => r.json());
-            const exact = (cj.customers as CustomerHit[] | undefined)?.find((c) => c.name.trim().toLowerCase() === d.customerName.trim().toLowerCase());
-            if (exact) { setCustomerId(exact.id); setPayCat(exact.creditAllowed ? "credit" : "full"); }
-          } catch { /* best effort — leaves customerId unresolved, matching prior behavior */ }
-        }
         if (d.deliveryAddress) setDeliveryAddress(d.deliveryAddress);
-        await applyGateEntry({
-          id: d.id, gateEntryNo: d.gateEntryNo, vehicleId: d.vehicleId, vehicleNo: d.vehicleNo,
-          driverName: d.driverName, driverMobile: d.driverMobile, driverLicenseNo: d.driverLicenseNo,
-          transportCompanyId: d.transportCompanyId, transportCompanyName: d.transportCompanyName ?? null,
-          vehicleType: d.vehicleTypeEntry ?? d.vehicleType, dispatchType: d.dispatchType, referenceNo: d.referenceNo, status: d.status,
-        });
 
         const gateItems: { productId: number; productName: string; sku: string | null; uom: string | null; qty: number }[] = d.items ?? [];
-        if (gateItems.length) {
-          const prefilled = await Promise.all(gateItems.map(async (it, i): Promise<Line> => {
-            let hit: ProductHit | undefined;
-            try {
-              const pj = await fetch(`/api/pos/products?q=${encodeURIComponent(it.sku || it.productName)}`, { cache: "no-store" }).then((r) => r.json());
-              hit = pj.ok ? (pj.products as ProductHit[]).find((p) => p.id === it.productId) ?? pj.products?.[0] : undefined;
-            } catch { /* best effort per line — falls back to product-only, rate/tax left blank */ }
-            return {
-              // Qty is no longer captured at the gate (Item Details there is
-              // name-only) — left at 0 here; the Weighment Management "Capture
-              // Now" net weight fills it in once the vehicle is actually weighed.
-              ...blankLine(i), productId: it.productId, productName: it.productName, sku: it.sku || hit?.sku || "", uom: it.uom || hit?.uom || "",
-              qty: "0", rate: hit ? masterRate(hit) : "", taxPct: hit?.gst != null ? String(hit.gst) : "",
-              batchTracked: !!(hit?.batchTracked || hit?.invBatch || hit?.invMfg || hit?.invExpiry),
-            };
-          }));
-          setLines(prefilled);
-        }
+
+        // Customer credit lookup, the gate-entry/weighment detail fill, and
+        // the item-rate prefill are all independent of each other (none reads
+        // what another produces) — they fire together instead of one after
+        // another, which used to chain customer-lookup → applyGateEntry →
+        // item-rate-lookups as 3 separate sequential stages.
+        await Promise.all([
+          (async () => {
+            if (d.customerId) {
+              setCustomerId(d.customerId);
+              // Resolve the customer's Credit Allowed flag so Payment Collection
+              // defaults correctly (Credit Due vs Full Collection) even though
+              // the gate entry only carries the id, not the full customer record.
+              try {
+                const cj = await fetch(`/api/masters/customers/${d.customerId}`, { cache: "no-store" }).then((r) => r.json());
+                if (cj.ok) setPayCat(cj.customer.creditAllowed ? "credit" : "full");
+              } catch { /* best effort — leaves the neutral "full" default */ }
+            } else if (d.customerName) {
+              // Fallback for gate entries recorded before customerId was captured
+              // on Vehicle Gate Entry — best-effort exact-name match against the
+              // Customer Master so customer-specific discounts can still resolve.
+              try {
+                const cj = await fetch(`/api/masters/customers?q=${encodeURIComponent(d.customerName.trim())}`, { cache: "no-store" }).then((r) => r.json());
+                const exact = (cj.customers as CustomerHit[] | undefined)?.find((c) => c.name.trim().toLowerCase() === d.customerName.trim().toLowerCase());
+                if (exact) { setCustomerId(exact.id); setPayCat(exact.creditAllowed ? "credit" : "full"); }
+              } catch { /* best effort — leaves customerId unresolved, matching prior behavior */ }
+            }
+          })(),
+          applyGateEntry({
+            id: d.id, gateEntryNo: d.gateEntryNo, vehicleId: d.vehicleId, vehicleNo: d.vehicleNo,
+            driverName: d.driverName, driverMobile: d.driverMobile, driverLicenseNo: d.driverLicenseNo,
+            transportCompanyId: d.transportCompanyId, transportCompanyName: d.transportCompanyName ?? null,
+            vehicleType: d.vehicleTypeEntry ?? d.vehicleType, dispatchType: d.dispatchType, referenceNo: d.referenceNo, status: d.status,
+          }),
+          (async () => {
+            if (!gateItems.length) return;
+            const prefilled = await Promise.all(gateItems.map(async (it, i): Promise<Line> => {
+              let hit: ProductHit | undefined;
+              try {
+                const pj = await fetch(`/api/pos/products?q=${encodeURIComponent(it.sku || it.productName)}`, { cache: "no-store" }).then((r) => r.json());
+                hit = pj.ok ? (pj.products as ProductHit[]).find((p) => p.id === it.productId) ?? pj.products?.[0] : undefined;
+              } catch { /* best effort per line — falls back to product-only, rate/tax left blank */ }
+              return {
+                // Qty is no longer captured at the gate (Item Details there is
+                // name-only) — left at 0 here; the Weighment Management "Capture
+                // Now" net weight fills it in once the vehicle is actually weighed.
+                ...blankLine(i), productId: it.productId, productName: it.productName, sku: it.sku || hit?.sku || "", uom: it.uom || hit?.uom || "",
+                qty: "0", rate: hit ? masterRate(hit) : "", taxPct: hit?.gst != null ? String(hit.gst) : "",
+                batchTracked: !!(hit?.batchTracked || hit?.invBatch || hit?.invMfg || hit?.invExpiry),
+              };
+            }));
+            setLines(prefilled);
+          })(),
+        ]);
       } catch { /* best effort */ }
       finally { setPrefillLoading(false); }
     })();
@@ -500,37 +511,33 @@ export function DirectLoadDispatchForm() {
     setDriverName(hit.driverName ?? "");
     setDriverMobile(hit.driverMobile ?? "");
     setDriverLicenseNo(hit.driverLicenseNo ?? "");
-    // Fetch the full detail for fields the list row doesn't carry (helper name/mobile).
-    try {
-      const j = await fetch(`/api/transport/gate-entry/${hit.id}`, { cache: "no-store" }).then((r) => r.json());
-      if (j.ok) {
-        const d = j.data;
-        setHelperName((p) => p || d.helperName || "");
-        setHelperMobile((p) => p || d.helperMobile || "");
-        setVehicleType((p) => p || d.vehicleTypeEntry || d.vehicleType || "");
-      }
-    } catch { /* best effort */ }
-    // Pre-Loading Weighment for Weighment Management (tare weight reference).
-    // Plus any Second Weighment already recorded — its gross weight is the
-    // post-loading weight, so the net weight / item qty follow from it.
     setPreWeighmentLoading(true);
-    try {
-      const [pre, post] = await Promise.all([
-        fetch(`/api/transport/pre-weighment?gateEntryId=${hit.id}`, { cache: "no-store" }).then((r) => r.json()),
-        fetch(`/api/transport/post-weighment?gateEntryId=${hit.id}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-      ]);
-      const preRows: PreWeighmentRow[] = pre.ok ? pre.rows : [];
-      setPreWeighment(preRows);
-      setTareWeightInput(preRows[0] ? String(preRows[0].tareWeight) : "");
-      const exit = post.ok ? (post.rows as { grossWeight: number; operator: string | null; weighDate: string | null }[])[0] : undefined;
-      if (exit && exit.grossWeight > 0) {
-        setExitWeighment({ grossWeight: exit.grossWeight, operator: exit.operator, weighDate: exit.weighDate });
-        setPostGrossWeight(String(exit.grossWeight));
-        setPostOperator(exit.operator ?? "");
-      } else {
-        setExitWeighment(null);
-      }
-    } catch { setPreWeighment([]); setTareWeightInput(""); setExitWeighment(null); }
+    // The full gate-entry detail fetch (for helper name/mobile) and the
+    // Pre/Second-Loading Weighment fetches are all independent of each other
+    // (none needs another's result) — they used to run as detail-fetch-THEN-
+    // weighment-pair, 2 sequential round trips; now all 3 fire together.
+    const [detail, pre, post] = await Promise.all([
+      fetch(`/api/transport/gate-entry/${hit.id}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({ ok: false })),
+      fetch(`/api/transport/pre-weighment?gateEntryId=${hit.id}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({ ok: false })),
+      fetch(`/api/transport/post-weighment?gateEntryId=${hit.id}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({ ok: false })),
+    ]);
+    if (detail.ok) {
+      const d = detail.data;
+      setHelperName((p) => p || d.helperName || "");
+      setHelperMobile((p) => p || d.helperMobile || "");
+      setVehicleType((p) => p || d.vehicleTypeEntry || d.vehicleType || "");
+    }
+    const preRows: PreWeighmentRow[] = pre.ok ? pre.rows : [];
+    setPreWeighment(preRows);
+    setTareWeightInput(preRows[0] ? String(preRows[0].tareWeight) : "");
+    const exit = post.ok ? (post.rows as { grossWeight: number; operator: string | null; weighDate: string | null }[])[0] : undefined;
+    if (exit && exit.grossWeight > 0) {
+      setExitWeighment({ grossWeight: exit.grossWeight, operator: exit.operator, weighDate: exit.weighDate });
+      setPostGrossWeight(String(exit.grossWeight));
+      setPostOperator(exit.operator ?? "");
+    } else {
+      setExitWeighment(null);
+    }
     setPreWeighmentLoading(false);
   }
   function clearGateEntry() {
