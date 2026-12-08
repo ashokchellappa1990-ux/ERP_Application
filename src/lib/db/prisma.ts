@@ -50,13 +50,34 @@ const adapter = new PrismaMariaDb({
 
 // Reuse one PrismaClient across hot reloads in dev (Next.js re-evaluates modules),
 // otherwise every reload opens a new connection pool and exhausts the server.
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient; perfQueryLogAttached?: boolean };
 
 export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
     adapter,
-    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
+    log: process.env.NODE_ENV === "development"
+      ? ["error", "warn", { level: "query", emit: "event" }]
+      : ["error"],
   });
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+
+// Diagnostic only (dev): surfaces exactly which query is slow and how long it
+// actually took on the wire, instead of guessing from total request time.
+// Set PERF_QUERY_LOG=1 to enable; silent otherwise. Remove once the current
+// slow-submit investigation is done. Guarded by a global flag (not just the
+// module scope) — Next.js dev re-evaluates this module on every Fast Refresh
+// while reusing the SAME globalForPrisma.prisma instance, and prisma.$on()
+// stacks a new listener each time without removing the old one, so the same
+// query event used to fire the callback once per accumulated listener
+// (hundreds of identical duplicate log lines after a session of edits).
+if (process.env.NODE_ENV !== "production" && process.env.PERF_QUERY_LOG === "1" && !globalForPrisma.perfQueryLogAttached) {
+  globalForPrisma.perfQueryLogAttached = true;
+  // @ts-expect-error — event listening is only typed when log includes an "event" entry
+  prisma.$on("query", (e: { query: string; params: string; duration: number }) => {
+    if (e.duration >= 150) {
+      console.log(`[perf][sql] ${e.duration}ms  ${e.query.slice(0, 180)}`);
+    }
+  });
+}

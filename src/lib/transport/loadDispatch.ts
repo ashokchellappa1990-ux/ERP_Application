@@ -173,24 +173,28 @@ export interface DirectCustomerDispatchInput {
 }
 
 export async function createDirectCustomerDispatch(scope: ActiveScope, user: Actor, input: DirectCustomerDispatchInput) {
-  const cfg = await getDispatchConfig(user);
+  if (!input.items.length) throw new Error("Add at least one item.");
+  const productIds = Array.from(new Set(input.items.map((i) => i.productId)));
+
+  // Dispatch Configuration, the item catalog lookup, and the (optional)
+  // linked Vehicle Gate Entry are all independent reads — fired together
+  // instead of 3 sequential round trips.
+  const [cfg, prods, gateEntry] = await Promise.all([
+    getDispatchConfig(user),
+    prisma.product.findMany({ where: { id: { in: productIds }, tenantId: scope.tenantId }, select: { id: true, name: true, sku: true, baseUom: true, gstRate: true } }),
+    // Auto-load Transport Info from the linked Vehicle Gate Entry when given,
+    // used as a fallback for whichever fields the client didn't already send
+    // (the client typically pre-fills these itself, but this keeps the server
+    // authoritative if the client omits them).
+    input.vehicleGateEntryId
+      ? prisma.vehicleGateEntry.findFirst({ where: { id: input.vehicleGateEntryId, tenantId: scope.tenantId } })
+      : Promise.resolve(null),
+  ]);
   if (!cfg.flags.allowDirectCustomerDispatch || !cfg.flags.allowDispatchWithoutSalesOrder) {
     throw new Error("Direct customer dispatch (without a Sales Order) is disabled in Dispatch Configuration.");
   }
-  if (!input.items.length) throw new Error("Add at least one item.");
-
-  const productIds = Array.from(new Set(input.items.map((i) => i.productId)));
-  const prods = await prisma.product.findMany({ where: { id: { in: productIds }, tenantId: scope.tenantId }, select: { id: true, name: true, sku: true, baseUom: true, gstRate: true } });
   const byId = new Map(prods.map((p) => [p.id, p]));
   if (prods.length !== productIds.length) throw new Error("One or more items are not in your catalog.");
-
-  // Auto-load Transport Info from the linked Vehicle Gate Entry when given,
-  // used as a fallback for whichever fields the client didn't already send
-  // (the client typically pre-fills these itself, but this keeps the server
-  // authoritative if the client omits them).
-  const gateEntry = input.vehicleGateEntryId
-    ? await prisma.vehicleGateEntry.findFirst({ where: { id: input.vehicleGateEntryId, tenantId: scope.tenantId } })
-    : null;
 
   let totalQty = 0, totalValue = 0;
   const items = input.items.map((i) => {

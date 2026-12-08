@@ -349,7 +349,7 @@ export function DirectLoadDispatchForm() {
             driverName: d.driverName, driverMobile: d.driverMobile, driverLicenseNo: d.driverLicenseNo,
             transportCompanyId: d.transportCompanyId, transportCompanyName: d.transportCompanyName ?? null,
             vehicleType: d.vehicleTypeEntry ?? d.vehicleType, dispatchType: d.dispatchType, referenceNo: d.referenceNo, status: d.status,
-          }),
+          }, { helperName: d.helperName ?? null, helperMobile: d.helperMobile ?? null, vehicleTypeEntry: d.vehicleTypeEntry ?? null, vehicleType: d.vehicleType ?? null }),
           (async () => {
             if (!gateItems.length) return;
             const prefilled = await Promise.all(gateItems.map(async (it, i): Promise<Line> => {
@@ -502,7 +502,12 @@ export function DirectLoadDispatchForm() {
     matchGateEntryForCustomer(hit.name);
   };
 
-  async function applyGateEntry(hit: GateHit) {
+  // `prefetched` lets the ?gateEntryId= prefill effect (which already fetched
+  // this same gate entry's full detail for its own purposes) skip re-fetching
+  // it here — /api/transport/gate-entry/[id] is a ~10-way query itself, and
+  // calling it twice back-to-back used to be the single biggest contributor
+  // to the "Dispatch" button's slow page load.
+  async function applyGateEntry(hit: GateHit, prefetched?: { helperName: string | null; helperMobile: string | null; vehicleTypeEntry: string | null; vehicleType: string | null }) {
     setVehicleGateEntryId(hit.id); setLinkedGateNo(hit.gateEntryNo);
     // Best-effort auto-fill from the list row immediately for instant UI feedback.
     setTransportCompanyId(hit.transportCompanyId ?? "");
@@ -517,7 +522,7 @@ export function DirectLoadDispatchForm() {
     // (none needs another's result) — they used to run as detail-fetch-THEN-
     // weighment-pair, 2 sequential round trips; now all 3 fire together.
     const [detail, pre, post] = await Promise.all([
-      fetch(`/api/transport/gate-entry/${hit.id}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({ ok: false })),
+      prefetched ? Promise.resolve({ ok: true, data: prefetched }) : fetch(`/api/transport/gate-entry/${hit.id}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({ ok: false })),
       fetch(`/api/transport/pre-weighment?gateEntryId=${hit.id}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({ ok: false })),
       fetch(`/api/transport/post-weighment?gateEntryId=${hit.id}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({ ok: false })),
     ]);
