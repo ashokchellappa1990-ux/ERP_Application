@@ -8,3 +8,88 @@
 
  ✓ Starting...
  ✓ Ready in 2.2s
+ ○ Compiling /api/health/db ...
+ ✓ Compiled /api/health/db in 1662ms (60 modules)
+ GET /api/health/db 200 in 3779ms
+ ○ Compiling /api/notifications/mine ...
+ ✓ Compiled /api/notifications/mine in 611ms (73 modules)
+ GET /api/notifications/mine 200 in 2303ms
+ GET /api/notifications/mine 200 in 321ms
+ GET /api/notifications/mine 200 in 1007ms
+ GET /api/notifications/mine 200 in 662ms
+ GET /api/notifications/mine 200 in 973ms
+ GET /api/notifications/mine 200 in 956ms
+ GET /api/notifications/mine 200 in 1226ms
+ GET /api/notifications/mine 200 in 662ms
+ GET /api/notifications/mine 200 in 1095ms
+ GET /api/notifications/mine 200 in 825ms
+ GET /api/notifications/mine 200 in 997ms
+ GET /api/notifications/mine 200 in 758ms
+ GET /api/notifications/mine 200 in 1013ms
+ GET /api/notifications/mine 200 in 913ms
+ GET /api/notifications/mine 200 in 1322ms
+ GET /api/notifications/mine 200 in 1225ms
+ GET /api/notifications/mine 200 in 1355ms
+ GET /api/notifications/mine 200 in 993ms
+ GET /api/notifications/mine 200 in 1033ms
+ GET /api/notifications/mine 200 in 444ms
+ GET /api/notifications/mine 200 in 481ms
+ GET /api/notifications/mine 200 in 1317ms
+ GET /api/notifications/mine 200 in 1583ms
+ GET /api/notifications/mine 200 in 1641ms
+ GET /api/notifications/mine 200 in 2070ms
+ GET /api/notifications/mine 200 in 2541ms
+ GET /api/notifications/mine 200 in 3610ms
+ GET /api/notifications/mine 200 in 1028ms
+ GET /api/notifications/mine 200 in 2556ms
+ GET /api/notifications/mine 200 in 721ms
+ GET /api/notifications/mine 200 in 787ms
+ GET /api/notifications/mine 200 in 752ms
+ GET /api/notifications/mine 200 in 1415ms
+ GET /api/notifications/mine 200 in 625ms
+ GET /api/notifications/mine 200 in 686ms
+ GET /api/notifications/mine 200 in 1397ms
+ GET /api/notifications/mine 200 in 1830ms
+ GET /api/notifications/mine 200 in 423ms
+ GET /api/notifications/mine 200 in 799ms
+ GET /api/notifications/mine 200 in 1020ms
+ GET /api/notifications/mine 200 in 988ms
+ GET /api/notifications/mine 200 in 531ms
+ GET /api/notifications/mine 200 in 1020ms
+ GET /api/notifications/mine 200 in 755ms
+ GET /api/notifications/mine 200 in 1561ms
+ GET /api/notifications/mine 200 in 717ms
+ GET /api/notifications/mine 200 in 738ms
+ GET /api/notifications/mine 200 in 438ms
+ GET /api/notifications/mine 200 in 478ms
+ GET /api/notifications/mine 200 in 307ms
+ GET /api/notifications/mine 200 in 339ms
+ GET /api/notifications/mine 200 in 367ms
+ GET /api/notifications/mine 200 in 419ms
+ GET /api/notifications/mine 200 in 381ms
+ GET /api/notifications/mine 200 in 337ms
+ GET /api/notifications/mine 200 in 369ms
+ GET /api/notifications/mine 200 in 389ms
+ GET /api/notifications/mine 200 in 4422ms
+ ✓ Compiled in 7.9s (73 modules)
+ GET /api/notifications/mine 200 in 5226ms
+ GET /api/notifications/mine 200 in 1627ms
+ GET /api/notifications/mine 200 in 486ms
+ GET /api/notifications/mine 200 in 1324ms
+ GET /api/notifications/mine 200 in 1519ms
+ GET /api/notifications/mine 200 in 810ms
+ GET /api/notifications/mine 200 in 1544ms
+ GET /api/notifications/mine 200 in 392ms
+ GET /api/notifications/mine 200 in 616ms
+ ○ Compiling /api/auth/logout ...
+ ✓ Compiled /api/auth/logout in 761ms (76 modules)
+ POST /api/auth/logout 200 in 1826ms
+ ○ Compiling /login ...
+ ✓ Compiled /login in 9.4s (865 modules)
+ ○ Compiling /manifest.webmanifest ...
+ ✓ Compiled /manifest.webmanifest in 545ms (1124 modules)
+ GET /icon.png?66697b1b583e6663 500 in 903ms
+ GET /manifest.webmanifest 200 in 953ms
+ ✓ Compiled /api/website/config in 68ms (541 modules)
+ GET /api/website/config 200 in 362ms
+ GET /api/website/config 200 in 364ms
