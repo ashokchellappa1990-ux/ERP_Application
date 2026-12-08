@@ -36,15 +36,19 @@ const adapter = new PrismaMariaDb({
   // explains. It was also shorter than keepAliveDelay below (30s), so the
   // keep-alive probes never got a chance to fire before the pool had already
   // torn the connection down, making that protection a no-op in production.
-  // 60s comfortably covers realistic click-to-click gaps while still keeping
-  // total held-open connections (5 × however many concurrent Lambda
-  // containers) well under the RDS ceiling for the traffic this app
-  // currently sees. For heavier concurrent production load later, the
-  // correct fix is RDS Proxy (a managed connection pooler built for exactly
-  // this Lambda-churn problem) rather than pushing this value up further.
+  // 180s comfortably covers realistic click-to-click gaps (a short pause to
+  // read/type) while still keeping total held-open connections (5 × however
+  // many concurrent Lambda containers) under the RDS ceiling at today's
+  // light/single-user traffic. This is a proportionate interim fix, not the
+  // final answer — once multiple people use this concurrently throughout the
+  // day, raising it further stops being safe (idle connections pile up
+  // across many warm containers against a hard, small ceiling: 60 total on
+  // this db.t4g.micro instance). At that point the correct fix is RDS Proxy
+  // (a managed connection pooler built for exactly this Lambda-churn
+  // problem) rather than pushing this number up further.
   // Local dev is a single long-lived process, so it can stay even longer.
   connectionLimit: process.env.NODE_ENV === "production" ? 5 : 10,
-  idleTimeout: process.env.NODE_ENV === "production" ? 60 : 600,
+  idleTimeout: process.env.NODE_ENV === "production" ? 180 : 600,
   // Enables TCP keep-alive on pooled connections (idle ones start sending
   // probes after this many ms of silence). Without this, a VPN/router's NAT
   // table can silently drop an idle connection well before idleTimeout above
