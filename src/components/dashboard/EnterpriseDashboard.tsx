@@ -134,7 +134,9 @@ export function EnterpriseDashboard() {
 
   const refreshAll = useCallback(() => { header.reload(); kpis.reload(); charts.reload(); health.reload(); pending.reload(); notifications.reload(); insights.reload(); activity.reload(); }, [header, kpis, charts, health, pending, notifications, insights, activity]);
   const refRefresh = useRef(refreshAll); refRefresh.current = refreshAll;
-  useEffect(() => { if (!auto) return; const id = window.setInterval(() => refRefresh.current(), 90_000); return () => window.clearInterval(id); }, [auto]);
+  // TEMPORARILY DISABLED for a production DB-load diagnostic test — restore
+  // the line below once the test is done:
+  // useEffect(() => { if (!auto) return; const id = window.setInterval(() => refRefresh.current(), 90_000); return () => window.clearInterval(id); }, [auto]);
   const toggleAuto = () => setAuto((a) => { const n = !a; localStorage.setItem(LS_AUTO, n ? "1" : "0"); return n; });
 
   const money = (n: number) => fmt.money(n);

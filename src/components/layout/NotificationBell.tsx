@@ -24,9 +24,13 @@ export function NotificationBell() {
     if (j.ok) { setRows(j.rows); setUnread(j.unread); }
   };
   useEffect(() => {
-    load();
-    const t = setInterval(load, 60_000);
-    return () => clearInterval(t);
+    // TEMPORARILY DISABLED for a production DB-load diagnostic test — was
+    // polling /api/notifications/mine every 60s for every signed-in tab,
+    // all day, regardless of user action. Re-enable by restoring the two
+    // lines below once the test is done.
+    // load();
+    // const t = setInterval(load, 60_000);
+    // return () => clearInterval(t);
   }, []);
 
   return (

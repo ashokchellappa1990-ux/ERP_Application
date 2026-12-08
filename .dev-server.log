@@ -93,3 +93,136 @@
  ✓ Compiled /api/website/config in 68ms (541 modules)
  GET /api/website/config 200 in 362ms
  GET /api/website/config 200 in 364ms
+ GET /login 200 in 1567ms
+ GET /manifest.webmanifest 200 in 471ms
+ GET /icon.png?66697b1b583e6663 500 in 92ms
+ ○ Compiling /api/settings/theme ...
+ ✓ Compiled /api/settings/theme in 886ms (632 modules)
+ GET /api/settings/theme 401 in 1657ms
+ GET /api/settings/theme 401 in 1659ms
+ GET /api/website/config 200 in 2922ms
+ GET /api/website/config 200 in 2976ms
+ GET /api/website/config 200 in 2913ms
+ GET /api/website/config 200 in 3105ms
+ ○ Compiling /api/auth/login ...
+ ✓ Compiled /api/auth/login in 563ms (716 modules)
+ POST /api/auth/login 200 in 2112ms
+ ○ Compiling /dashboard ...
+ ✓ Compiled /dashboard in 1924ms (1487 modules)
+ GET /icon.png?66697b1b583e6663 500 in 104ms
+ ✓ Compiled /api/auth/me in 483ms (824 modules)
+ ✓ Compiled (830 modules)
+ GET /api/notifications/mine 200 in 1626ms
+ GET /api/system/scope 200 in 1734ms
+ GET /api/settings/general 200 in 1762ms
+ GET /api/settings/document-fields 200 in 1785ms
+ GET /api/auth/me 200 in 1717ms
+ GET /api/settings/general 200 in 481ms
+ GET /api/settings/document-fields 200 in 507ms
+ GET /manifest.webmanifest 200 in 348ms
+ GET /api/system/scope 200 in 504ms
+ GET /api/notifications/mine 200 in 523ms
+ GET /api/auth/me 200 in 476ms
+ ○ Compiling /api/company-setup ...
+ ✓ Compiled /api/company-setup in 595ms (834 modules)
+ ✓ Compiled /api/dashboard/[section] in 339ms (839 modules)
+ GET /api/company-setup 200 in 2611ms
+ GET /api/company-setup 200 in 2598ms
+ GET /api/company-setup 200 in 3172ms
+ GET /api/dashboard/pending 200 in 709ms
+ GET /api/dashboard/header 200 in 3298ms
+ GET /api/dashboard/health 200 in 968ms
+ GET /api/dashboard/charts 200 in 3421ms
+ GET /api/dashboard/notifications 200 in 948ms
+ GET /api/dashboard/activity 200 in 517ms
+ GET /api/dashboard/kpis 200 in 4048ms
+ GET /api/company-setup 200 in 928ms
+ GET /api/dashboard/insights 200 in 1107ms
+ GET /api/dashboard/header 200 in 951ms
+ GET /api/dashboard/health 200 in 706ms
+ GET /api/dashboard/pending 200 in 490ms
+ GET /api/dashboard/charts 200 in 1035ms
+ GET /api/dashboard/activity 200 in 473ms
+ GET /api/dashboard/notifications 200 in 890ms
+ GET /api/dashboard/kpis 200 in 1659ms
+ GET /api/dashboard/insights 200 in 992ms
+ ○ Compiling /transport/gate-entry ...
+ ✓ Compiled /transport/gate-entry in 1441ms (1523 modules)
+ GET /icon.png?66697b1b583e6663 500 in 17ms
+ GET /icon.png?66697b1b583e6663 500 in 34ms
+ GET /manifest.webmanifest 200 in 68ms
+ GET /icon.png?66697b1b583e6663 500 in 34ms
+ ✓ Compiled /api/transport/gate-entry in 516ms (856 modules)
+ GET /api/transport/gate-entry?entryType=Dispatch&fromDate=2026-12-08&toDate=2026-12-08 200 in 1603ms
+ ○ Compiling /transport/gate-entry/new ...
+ ✓ Compiled /transport/gate-entry/new in 1509ms (1704 modules)
+ GET /icon.png?66697b1b583e6663 500 in 142ms
+ ○ Compiling /api/transport/gate-entry/new-context ...
+ ✓ Compiled /api/transport/gate-entry/new-context in 639ms (947 modules)
+ GET /manifest.webmanifest 200 in 1260ms
+ GET /api/transport/gate-entry/new-context 200 in 1931ms
+ GET /api/transport/gate-entry/new-context 200 in 1956ms
+ ✓ Compiled /api/transport/gate-entry/vehicle-history in 468ms (949 modules)
+ GET /api/transport/gate-entry/vehicle-history?vehicleId=15 200 in 1447ms
+ ✓ Compiled /api/pos/products in 475ms (952 modules)
+ GET /api/pos/products?q=msan 200 in 1613ms
+ GET /api/notifications/mine 200 in 333ms
+ GET /api/notifications/mine 200 in 904ms
+ GET /api/notifications/mine 200 in 5290ms
+ GET /api/notifications/mine 200 in 4784ms
+ GET /api/notifications/mine 200 in 2419ms
+ GET /icon.png?66697b1b583e6663 500 in 88ms
+ GET /manifest.webmanifest 200 in 249ms
+ GET /api/notifications/mine 200 in 431ms
+ GET /api/transport/gate-entry?entryType=Dispatch&fromDate=2026-12-08&toDate=2026-12-08 200 in 1348ms
+ GET /api/notifications/mine 200 in 316ms
+ GET /api/notifications/mine 200 in 2582ms
+ GET /api/notifications/mine 200 in 921ms
+ GET /api/notifications/mine 200 in 328ms
+ GET /api/notifications/mine 200 in 291ms
+ ✓ Compiled in 894ms (1724 modules)
+ GET /api/notifications/mine 200 in 1044ms
+ GET /api/notifications/mine 200 in 818ms
+ GET /api/notifications/mine 200 in 2358ms
+ GET /api/notifications/mine 200 in 509ms
+ GET /api/notifications/mine 200 in 1141ms
+ GET /api/notifications/mine 200 in 960ms
+ GET /api/notifications/mine 200 in 1125ms
+ GET /api/notifications/mine 200 in 682ms
+ GET /api/notifications/mine 200 in 1144ms
+ ○ Compiling /settings/push-notifications ...
+ ✓ Compiled /settings/push-notifications in 3.4s (1749 modules)
+ GET /api/notifications/mine 200 in 1418ms
+ GET /api/notifications/mine 200 in 400ms
+ GET /api/notifications/mine 200 in 1114ms
+ GET /api/notifications/mine 200 in 936ms
+ GET /api/notifications/mine 200 in 878ms
+ GET /api/notifications/mine 200 in 431ms
+ GET /api/notifications/mine 200 in 412ms
+ GET /api/notifications/mine 200 in 351ms
+ GET /api/notifications/mine 200 in 469ms
+ GET /api/notifications/mine 200 in 341ms
+ GET /api/notifications/mine 200 in 373ms
+ GET /api/notifications/mine 200 in 330ms
+ GET /api/notifications/mine 200 in 337ms
+ GET /api/notifications/mine 200 in 310ms
+ GET /api/notifications/mine 200 in 414ms
+ GET /api/notifications/mine 200 in 366ms
+ GET /api/notifications/mine 200 in 319ms
+ GET /api/notifications/mine 200 in 340ms
+ GET /api/notifications/mine 200 in 380ms
+ GET /api/notifications/mine 200 in 371ms
+ GET /api/notifications/mine 200 in 287ms
+ GET /api/notifications/mine 200 in 322ms
+ GET /api/notifications/mine 200 in 437ms
+ GET /api/notifications/mine 200 in 396ms
+ GET /api/notifications/mine 200 in 388ms
+ GET /api/notifications/mine 200 in 305ms
+ GET /api/notifications/mine 200 in 303ms
+ GET /api/notifications/mine 200 in 312ms
+ GET /api/notifications/mine 200 in 298ms
+ GET /api/notifications/mine 200 in 284ms
+ GET /api/notifications/mine 200 in 312ms
+ GET /api/notifications/mine 200 in 284ms
+ GET /api/notifications/mine 200 in 937ms
+ GET /api/notifications/mine 200 in 337ms

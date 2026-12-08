@@ -68,10 +68,12 @@ export function FinanceDashboard() {
   useEffect(() => { fetch("/api/finance/dashboard/filters").then((r) => r.json()).then((j) => { if (j.ok) setFilters(j.data); }).catch(() => {}); }, []);
   useEffect(() => { load(tab); }, [tab, qs]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // TEMPORARILY DISABLED for a production DB-load diagnostic test — restore
+  // the body below (replace `if (false &&` with `if (`) once the test is done.
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   useEffect(() => {
     if (timer.current) clearInterval(timer.current);
-    if (auto) timer.current = setInterval(() => load(tab, true), 90000);
+    if (false && auto) timer.current = setInterval(() => load(tab, true), 90000);
     return () => { if (timer.current) clearInterval(timer.current); };
   }, [auto, tab, qs]); // eslint-disable-line react-hooks/exhaustive-deps
 
